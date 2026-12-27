@@ -90,7 +90,7 @@ internal fun ObjBusPreview(
         val minY = mesh.vertices.minOf { it.y }; val maxY = mesh.vertices.maxOf { it.y }
         val minZ = mesh.vertices.minOf { it.z }; val maxZ = mesh.vertices.maxOf { it.z }
         val cx = (minX + maxX) / 2f; val cy = (minY + maxY) / 2f; val cz = (minZ + maxZ) / 2f
-        val yaw = Math.toRadians(rotation.toDouble()).toFloat()
+        val yaw = Math.toRadians((rotation + 90f).toDouble()).toFloat()
         val pitch = -0.18f
         val projected = mesh.vertices.map { v ->
             val x = v.x - cx; val y = v.y - cy; val z = v.z - cz
