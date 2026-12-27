@@ -55,20 +55,20 @@ jobs:
         run: |
           mkdir -p assets/models assets/uv
           cp build/jetbus_style_template/jetbus_style_coach_template.glb assets/models/original_indonesian_three_axle_coach.glb
-          cp build/jetbus_style_template/jetbus_style_coach_uv.png assets/uv/original_indonesian_three_axle_coach_uv.svg
+          cp build/jetbus_style_template/jetbus_style_coach_uv.svg assets/uv/original_indonesian_three_axle_coach_uv.svg
       - name: Commit generated model and UV guide
         if: github.event_name != 'pull_request'
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: "Generate original three-axle coach GLB and UV guide"
-          file_pattern: "assets/models/original_indonesian_three_axle_coach.glb assets/uv/original_indonesian_three_axle_coach_uv.png"
+          file_pattern: "assets/models/original_indonesian_three_axle_coach.glb assets/uv/original_indonesian_three_axle_coach_uv.svg"
       - name: Upload generated source assets
         uses: actions/upload-artifact@v4
         with:
           name: original-coach-glb-and-uv
           path: |
             build/jetbus_style_template/jetbus_style_coach_template.glb
-            build/jetbus_style_template/jetbus_style_coach_uv.png
+            build/jetbus_style_template/jetbus_style_coach_uv.svg
           if-no-files-found: error
           retention-days: 30
 
