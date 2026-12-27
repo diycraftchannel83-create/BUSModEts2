@@ -77,6 +77,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Check Python tool syntax
+        run: python3 -m py_compile tools/blender/*.py tools/ets2/*.py
       - name: Assemble debug APK
         run: gradle assembleDebug --stacktrace
       - name: Upload debug APK
