@@ -299,7 +299,7 @@ private fun BusPreview(
         drawPath(
             body,
             brush = if (cadMode) Brush.linearGradient(listOf(Color.White, Color(0xFFE5EDF3)))
-            else Brush.linearGradient(listOf(bodyColor.copy(alpha = 0.72f), bodyColor, bodyColor.copy(alpha = 0.88f)), topLeft = androidx.compose.ui.geometry.Offset(left, top), end = androidx.compose.ui.geometry.Offset(left + width, top + height))
+            else Brush.linearGradient(listOf(bodyColor.copy(alpha = 0.72f), bodyColor, bodyColor.copy(alpha = 0.88f)), start = androidx.compose.ui.geometry.Offset(left, top), end = androidx.compose.ui.geometry.Offset(left + width, top + height))
         )
         drawPath(body, outline, style = Stroke(if (cadMode) 2.2f else 1.5f))
         val windowTop = top + height * 0.12f
