@@ -12,6 +12,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.util.zip.ZipInputStream
@@ -39,20 +42,23 @@ private fun BusModHome(context: Context) {
     var report by remember { mutableStateOf<ArchiveReport?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            scanning = true
-            error = null
-            report = null
-            try {
-                report = inspectScs(context, uri)
-            } catch (e: Exception) {
-                error = e.message ?: "Tidak dapat membaca file."
-            } finally {
-                scanning = false
+            scope.launch {
+                scanning = true
+                error = null
+                report = null
+                try {
+                    report = withContext(Dispatchers.IO) { inspectScs(context, uri) }
+                } catch (e: Exception) {
+                    error = e.message ?: "Tidak dapat membaca file."
+                } finally {
+                    scanning = false
+                }
             }
         }
     }
