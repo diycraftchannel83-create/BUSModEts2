@@ -29,7 +29,7 @@ jobs:
           import json, pathlib, struct
           root = pathlib.Path("build/jetbus_style_template")
           glb = root / "jetbus_style_coach_template.glb"
-          uv = root / "jetbus_style_coach_uv.png"
+          uv = root / "jetbus_style_coach_uv.svg"
           assert glb.is_file() and glb.stat().st_size > 1000, "GLB missing or unexpectedly small"
           assert uv.is_file() and uv.stat().st_size > 1000, "UV guide missing or unexpectedly small"
           data = glb.read_bytes()
@@ -41,6 +41,7 @@ jobs:
           assert doc.get("meshes"), "GLB contains no meshes"
           assert doc.get("materials"), "GLB contains no materials"
           print(f"GLB OK: {glb.stat().st_size} bytes; meshes={len(doc['meshes'])}; materials={len(doc['materials'])}")
+          assert uv.read_text(encoding="utf-8").lstrip().startswith("<?xml"), "UV SVG is invalid"
           print(f"UV OK: {uv.stat().st_size} bytes")
           PY
       - name: Stage generated assets in repository
@@ -48,7 +49,7 @@ jobs:
         run: |
           mkdir -p assets/models assets/uv
           cp build/jetbus_style_template/jetbus_style_coach_template.glb assets/models/original_indonesian_three_axle_coach.glb
-          cp build/jetbus_style_template/jetbus_style_coach_uv.png assets/uv/original_indonesian_three_axle_coach_uv.png
+          cp build/jetbus_style_template/jetbus_style_coach_uv.png assets/uv/original_indonesian_three_axle_coach_uv.svg
       - name: Commit generated model and UV guide
         if: github.event_name != 'pull_request'
         uses: stefanzweifel/git-auto-commit-action@v5
