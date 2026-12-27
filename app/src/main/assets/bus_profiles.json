@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    { "id": "generic", "name": "Generic ETS2 Bus", "family": "generic", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Create a profile from the authorized bus mod's material and UV layout." },
+    { "id": "jetbus-3", "name": "Jetbus 3 HDD/SHD/UHD", "family": "jetbus", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Variants may use different UVs and texture paths." },
+    { "id": "legacy-sr2", "name": "Laksana Legacy SR2", "family": "legacy", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Treat XHD and double-decker variants as separate profiles until verified." },
+    { "id": "avante", "name": "Avante", "family": "avante", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Requires a source-specific UV/material profile." },
+    { "id": "discovery", "name": "Discovery", "family": "discovery", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Requires a source-specific UV/material profile." },
+    { "id": "scorpion-x", "name": "Scorpion X", "family": "scorpion", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Requires a source-specific UV/material profile." },
+    { "id": "skyliner", "name": "Skyliner", "family": "skyliner", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Requires a source-specific UV/material profile." }
+  ]
+}
