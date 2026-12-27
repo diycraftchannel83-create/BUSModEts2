@@ -169,6 +169,41 @@ for side in (-1, 1):
 parts.append(cube("Roof_AC_Pod", (-0.65, 0, 3.24), (1.55, 0.92, 0.20), trim, 0.08))
 parts.append(cube("Destination_Display", (5.39, 0, 2.98), (0.045, 1.08, 0.19), grille, 0.025))
 
+# Interior: continuous floor, 20 passenger seats, driver's cockpit and controls.
+floor_mat = material("CABIN_FLOOR", (0.075, 0.085, 0.10), 0.05, 0.72)
+seat_mat = material("SEAT_UPHOLSTERY", (0.12, 0.20, 0.34), 0.0, 0.68)
+seat_frame = material("SEAT_FRAME", (0.035, 0.04, 0.05), 0.35, 0.58)
+dash_mat = material("DASHBOARD", (0.025, 0.03, 0.04), 0.12, 0.55)
+screen_mat = material("COCKPIT_DISPLAY", (0.015, 0.22, 0.28), 0.15, 0.28)
+parts.append(cube("Cabin_Floor", (-0.05, 0, 1.72), (10.25, 2.12, 0.12), floor_mat, 0.025))
+
+# Ten rows with a pair of forward-facing passenger seats per row.
+for row in range(10):
+    x = -4.25 + row * 0.82
+    for side in (-1, 1):
+        y = side * 0.53
+        parts.append(cube("Passenger_Seat_Cushion_%02d_%s" % (row, side),
+                          (x, y, 2.02), (0.64, 0.62, 0.16), seat_mat, 0.055))
+        parts.append(cube("Passenger_Seat_Back_%02d_%s" % (row, side),
+                          (x - 0.25, y, 2.36), (0.16, 0.62, 0.62), seat_mat, 0.055))
+        parts.append(cube("Passenger_Seat_Leg_%02d_%s" % (row, side),
+                          (x + 0.04, y, 1.88), (0.10, 0.46, 0.22), seat_frame, 0.018))
+
+# Right-hand-drive cockpit: dashboard, instrument display, steering column/wheel and driver seat.
+parts.append(cube("Driver_Dashboard", (4.78, -0.55, 2.02), (0.72, 1.02, 0.30), dash_mat, 0.075))
+parts.append(cube("Instrument_Display", (4.63, -0.55, 2.23), (0.24, 0.40, 0.055), screen_mat, 0.018))
+parts.append(cube("Driver_Seat_Cushion", (3.72, -0.55, 2.02), (0.68, 0.68, 0.16), seat_mat, 0.055))
+parts.append(cube("Driver_Seat_Back", (3.43, -0.55, 2.38), (0.18, 0.68, 0.66), seat_mat, 0.055))
+parts.append(cube("Steering_Column", (4.43, -0.55, 2.17), (0.34, 0.07, 0.07), metal, 0.025))
+bpy.ops.mesh.primitive_torus_add(major_radius=0.19, minor_radius=0.025,
+                                major_segments=32, minor_segments=8,
+                                location=(4.40, -0.55, 2.31),
+                                rotation=(math.pi / 2, 0, 0))
+steering = bpy.context.object
+steering.name = "Steering_Wheel"
+steering.data.materials.append(seat_frame)
+parts.append(steering)
+
 # Join meshes while retaining material slots, then generate a usable starter UV map.
 bpy.ops.object.select_all(action="DESELECT")
 for obj in parts:
