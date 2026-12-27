@@ -257,7 +257,11 @@ private fun TextureEditor(onBack: () -> Unit) {
     var activeStroke by remember { mutableStateOf<TextureStroke?>(null) }
     var selectedColor by remember { mutableStateOf(palette.first()) }
     var brushSize by remember { mutableFloatStateOf(10f) }
-    var message by remember { mutableStateOf("Kanvas 2048 × 2048 • gambar motif livery di sini") }
+    var showUvWireframe by remember { mutableStateOf(true) }
+    val uvPolygons = remember(context = androidx.compose.ui.platform.LocalContext.current) {
+        runCatching { loadObjUvPolygons(androidx.compose.ui.platform.LocalContext.current) }.getOrDefault(emptyList())
+    }
+    var message by remember { mutableStateOf("Kanvas tekstur 2048 × 2048 • UV model ditampilkan sebagai panduan") }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -392,6 +396,31 @@ private fun TextureEditor(onBack: () -> Unit) {
                         }
                     }
                 }
+                if (showUvWireframe) {
+                    uvPolygons.forEach { polygon ->
+                        val uvPath = Path().apply {
+                            polygon.points.forEachIndexed { index, uv ->
+                                val x = uv.first.coerceIn(0f, 1f) * size.width
+                                val y = (1f - uv.second.coerceIn(0f, 1f)) * size.height
+                                if (index == 0) moveTo(x, y) else lineTo(x, y)
+                            }
+                            close()
+                        }
+                        val lineColor = when (polygon.material) {
+                            "body_paint" -> Color(0xFF2563EB)
+                            "glass_dark" -> Color(0xFF0891B2)
+                            "rubber" -> Color(0xFF475569)
+                            else -> Color.DarkGray
+                        }
+                        drawPath(uvPath, lineColor.copy(alpha = 0.72f), style = Stroke(width = 1.1f))
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = showUvWireframe, onCheckedChange = { showUvWireframe = it })
+                Text("Tampilkan garis UV model")
+                Spacer(Modifier.weight(1f))
+                Text("${uvPolygons.size} UV faces", style = MaterialTheme.typography.labelSmall)
             }
             Text("Warna kuas", style = MaterialTheme.typography.labelLarge)
             ColorPalette(palette, selectedColor) { selectedColor = it }
@@ -421,7 +450,7 @@ private fun TextureEditor(onBack: () -> Unit) {
             ) { Text("Ekspor UV Guide dari OBJ (SVG)") }
             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                "UV Guide memakai koordinat vt yang tertanam pada OBJ blockout generik. Ini bukan UV resmi Jetbus 5 dan belum menghubungkan sapuan kanvas ke permukaan 3D.",
+                "Sapuan kanvas memakai ruang UV 0–1 dari OBJ generik. Garis UV hanya panduan dan tidak ikut masuk ke PNG tekstur. Ini bukan UV resmi Jetbus 5.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
