@@ -25,7 +25,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y blender
           blender --version
-          python3 -m pip install --target /tmp/blender-python-deps --only-binary=:all: --python-version 3.11 --implementation cp --abi cp311 --platform manylinux_2_17_x86_64 numpy
+          python3 -m pip install --target /tmp/blender-python-deps --only-binary=:all: --python-version 3.12 --implementation cp --abi cp312 --platform manylinux_2_17_x86_64 numpy
           PYTHONPATH=/tmp/blender-python-deps blender --background --python-expr "import numpy; print('Blender NumPy:', numpy.__version__)" --python-expr "import bpy; print('Blender version:', bpy.app.version_string)"
       - name: Generate original three-axle coach
         run: PYTHONPATH=/tmp/blender-python-deps blender --background --python tools/blender/generate_jetbus_style_template.py
