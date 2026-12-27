@@ -64,13 +64,9 @@ def main():
     if not preset_section or preset_name != "dif":
         raise SystemExit("Required official SCS shader preset 'dif' was not loaded.")
 
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    # Re-enable after factory reset because it clears the add-on registration state.
-    addon_utils.enable("io_scs_tools", default_set=True, persistent=True)
-    prefs = bpy.context.preferences.addons["io_scs_tools"].preferences
-    prefs.scs_globals.shader_presets_use_custom = True
-    prefs.scs_globals.shader_presets_filepath = str(preset_file)
-    prefs.scs_globals.scs_project_path = str(base)
+    # Remove Blender startup objects without resetting preferences or unregistering the SCS add-on.
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
 
     result = bpy.ops.import_scene.gltf(filepath=str(source))
     if "FINISHED" not in result:
