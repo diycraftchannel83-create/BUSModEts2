@@ -71,8 +71,8 @@ def main() -> int:
         manifest_text = manifest.read_text(encoding="utf-8", errors="replace")
         if PLACEHOLDER_RE.search(manifest_text):
             errors.append("manifest.sii still contains REPLACE_* placeholders.")
-        for key in ("display_name", "category\\[\\]", "package_version"):
-            if not re.search(rf"(?m)^\\s*{key}\\s*:", manifest_text):
+        for key in ("display_name", r"category\[\]", "package_version"):
+            if not re.search(rf"(?m)^\s*{key}\s*:", manifest_text):
                 warnings.append(f"manifest.sii has no obvious '{key}' field; verify against current SCS manifest schema.")
 
     for label, path, key in (
