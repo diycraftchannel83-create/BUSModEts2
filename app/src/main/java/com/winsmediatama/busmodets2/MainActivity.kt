@@ -316,7 +316,7 @@ private fun TextureEditor(onBack: () -> Unit, onTextureSaved: (Bitmap) -> Unit) 
                     val renderedBitmap = withContext(Dispatchers.IO) {
                         val bitmap = Bitmap.createBitmap(2048, 2048, Bitmap.Config.ARGB_8888)
                         val canvas = AndroidCanvas(bitmap)
-                        canvas.drawColor(android.graphics.Color.WHITE)
+                        canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
                         allStrokes.forEach { stroke ->
                             if (stroke.points.isNotEmpty()) {
                                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
