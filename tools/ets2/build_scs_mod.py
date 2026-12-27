@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -74,6 +75,9 @@ def main() -> int:
         fail(f"convert.cmd not found under conversion tools: {convert_cmd}")
     if not manifest.is_file() or manifest.name.lower() != "manifest.sii":
         fail("--manifest must point to an existing manifest.sii file.")
+    manifest_text = manifest.read_text(encoding="utf-8", errors="replace")
+    if "REPLACE_" in manifest_text:
+        fail("manifest.sii still contains template placeholders (REPLACE_...).")
     if output.suffix.lower() != ".scs":
         fail("--output must end in .scs.")
     if output.exists():
@@ -135,11 +139,26 @@ def main() -> int:
         package_root.mkdir()
         copy_tree_contents(rsrc_dir, package_root)
         shutil.copy2(manifest, package_root / "manifest.sii")
-        if args.icon:
+
+        icon_match = re.search(r'(?m)^\\s*icon\\s*:\\s*"([^"]+)"', manifest_text)
+        description_match = re.search(r'(?m)^\\s*description_file\\s*:\\s*"([^"]+)"', manifest_text)
+        if icon_match:
+            if not args.icon or not args.icon.is_file():
+                fail("manifest.sii references an icon; provide the matching --icon file.")
+            if Path(icon_match.group(1)).name != args.icon.name:
+                fail("The --icon filename must match the icon path declared in manifest.sii.")
+            shutil.copy2(args.icon, package_root / icon_match.group(1))
+        elif args.icon:
             if not args.icon.is_file():
                 fail(f"icon file not found: {args.icon}")
             shutil.copy2(args.icon, package_root / args.icon.name)
-        if args.description:
+        if description_match:
+            if not args.description or not args.description.is_file():
+                fail("manifest.sii references description_file; provide --description.")
+            if Path(description_match.group(1)).name != args.description.name:
+                fail("The --description filename must match description_file in manifest.sii.")
+            shutil.copy2(args.description, package_root / description_match.group(1))
+        elif args.description:
             if not args.description.is_file():
                 fail(f"description file not found: {args.description}")
             shutil.copy2(args.description, package_root / args.description.name)
