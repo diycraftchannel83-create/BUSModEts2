@@ -175,7 +175,7 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("BUSModEts2", style = MaterialTheme.typography.headlineSmall)
-                    Text("3D Bus Livery Studio • Jetbus-style coach", style = MaterialTheme.typography.bodySmall)
+                    Text("OBJ 3D Livery Studio • model aset lokal", style = MaterialTheme.typography.bodySmall)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     TextButton(onClick = { textureEditor = true }) { Text("Texture Editor") }
@@ -198,13 +198,13 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
                         Spacer(Modifier.weight(1f))
                         Text("Geser untuk putar", style = MaterialTheme.typography.labelSmall)
                     }
-                    BusPreview(
+                    ObjBusPreview(
                         bodyColor = bodyColor,
                         accentColor = accentColor,
                         cadMode = viewMode == "CAD",
                         stripeEnabled = stripeEnabled,
                         rotation = yaw,
-                        onRotate = { yaw = (yaw + it * 0.65f).coerceIn(-68f, 68f) }
+                        onRotate = { yaw = (yaw + it * 0.65f).coerceIn(-150f, 150f) }
                     )
                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("Sudut: ${yaw.toInt()}°", style = MaterialTheme.typography.labelSmall)
@@ -232,7 +232,7 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
                 }
             }
             Text(
-                "Editor ini adalah tahap awal: preview prosedural interaktif. Model Jetbus yang akurat, UV asli, dan ekspor skin SCS memerlukan GLB/UV serta struktur skin resmi dari mod target.",
+                "Preview sekarang membaca mesh OBJ lokal dari app/src/main/assets. Model ini adalah blockout original, bukan model resmi Jetbus 5. UV editing dan ekspor skin SCS masih tahap berikutnya.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
