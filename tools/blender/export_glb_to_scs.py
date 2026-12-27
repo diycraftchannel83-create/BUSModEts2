@@ -102,9 +102,11 @@ def main():
         obj.rotation_euler.z = math.pi / 2.0
         obj.parent = root
         obj.scs_props.scs_part = default_part
-        for mat in obj.data.materials:
+        bpy.context.view_layer.objects.active = obj
+        for slot_index, mat in enumerate(obj.data.materials):
             if mat is None:
                 continue
+            obj.active_material_index = slot_index
             mat.scs_props.mat_effect_name = "eut2.dif"
             scs_material_utils.set_shader_data_to_material(mat, preset_section)
             mat.scs_props.active_shader_preset_name = preset_name
