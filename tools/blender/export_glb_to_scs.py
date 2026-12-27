@@ -38,6 +38,11 @@ def main():
     if bpy.app.version[:2] != (3, 6):
         raise SystemExit("This automated SCS export is pinned to Blender 3.6.x for SCS Blender Tools 2.4.x compatibility.")
 
+    # Clear Blender startup objects before enabling the add-on; its persistent
+    # object monitor expects its internal connection-storage collection to exist.
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+
     addon_utils.enable("io_scs_tools", default_set=True, persistent=True)
     if "io_scs_tools" not in bpy.context.preferences.addons:
         raise SystemExit("Official SCS Blender Tools add-on failed to enable.")
@@ -65,10 +70,6 @@ def main():
     if not preset_section or preset_name != "dif":
         raise SystemExit("Required official SCS shader preset 'dif' was not loaded.")
 
-    # Remove Blender startup objects without resetting preferences or unregistering the SCS add-on.
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.object.delete(use_global=False)
-
     result = bpy.ops.import_scene.gltf(filepath=str(source))
     if "FINISHED" not in result:
         raise SystemExit("Blender GLB importer failed.")
@@ -85,8 +86,12 @@ def main():
     image.file_format = "TARGA"
     image.save()
 
+    export_dir = base / "vehicle" / "busmodets2" / "model"
+    export_dir.mkdir(parents=True, exist_ok=True)
     root = bpy.data.objects.new(opt.model_name, None)
     bpy.context.scene.collection.objects.link(root)
+    bpy.context.view_layer.objects.active = root
+    root.select_set(True)
     root.empty_display_type = "ARROWS"
     root.scs_props.empty_object_type = "SCS_Root"
     root.scs_props.scs_root_object_export_enabled = True
