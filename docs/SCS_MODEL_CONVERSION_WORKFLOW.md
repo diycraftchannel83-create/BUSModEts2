@@ -72,3 +72,16 @@ Keep creator attribution and permission scope with the source. Do not redistribu
 ## No-build policy
 
 This is a desktop asset-conversion workflow. No Android build or APK test is required to run the Blender/SCS pipeline. In the current development phase, do not run the app build or claim a successful ETS2 game test before the user performs the requested final PC validation.
+
+
+## Original coach asset development
+
+The repository's own generated model is the selected fallback when no authorized third-party editable model is available. It is an original generic Indonesian three-axle coach concept, not an exact Jetbus 5 replica. The Blender generator now creates a lower livery shell with window openings, upper rails and pillars, translucent glazing, a basic cockpit, steering wheel, driver seat, and 20 passenger seats. The UV is a starter smart unwrap and must be reviewed before livery production.
+
+Run the generator on a Windows workstation with Blender 3.6+:
+
+```powershell
+blender --background --python tools/blender/generate_jetbus_style_template.py
+```
+
+This creates the GLB and UV guide under `build/jetbus_style_template/`. Review the GLB in Blender before proceeding to SCS authoring. The generated concept is not yet a complete standalone ETS2 vehicle: vehicle definitions, chassis/engine data, wheel setups, locators, collision, SCS shader materials, and model export settings must be completed against the chosen game version and vehicle integration target.

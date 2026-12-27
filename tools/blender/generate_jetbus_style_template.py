@@ -32,6 +32,12 @@ def material(name, color, metallic=0.0, roughness=0.42):
 
 paint = material("LIVERY_BODY_PAINT", (0.04, 0.20, 0.58), 0.35)
 glass = material("WINDOW_TINT", (0.015, 0.055, 0.09), 0.15, 0.18)
+glass.diffuse_color = (0.015, 0.055, 0.09, 0.48)
+glass.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = 0.48
+if hasattr(glass, "blend_method"):
+    glass.blend_method = "BLEND"
+if hasattr(glass, "use_screen_refraction"):
+    glass.use_screen_refraction = True
 rubber = material("TIRE_RUBBER", (0.012, 0.014, 0.018), 0.0, 0.85)
 metal = material("WHEEL_METAL", (0.48, 0.53, 0.58), 0.72)
 trim = material("BUMPER_TRIM", (0.08, 0.09, 0.11), 0.25)
@@ -52,7 +58,13 @@ def cube(name, loc, scale, mat, bevel=0.035):
 
 # Local axes: X = bus length, Y = width, Z = height. Front is +X.
 parts = []
-parts.append(cube("Body_Livery_Panel", (0, 0, 1.72), (10.8, 2.48, 2.65), paint, 0.16))
+# Lower livery shell plus upper rails/pillars leave real window openings for cabin visibility.
+parts.append(cube("Body_Livery_Lower_Panel", (0, 0, 1.10), (10.8, 2.48, 1.42), paint, 0.13))
+parts.append(cube("Window_Belt_Rail", (0, 0, 2.91), (10.55, 2.48, 0.20), paint, 0.06))
+parts.append(cube("Window_Sill_Rail", (0, 0, 1.94), (10.55, 2.48, 0.14), paint, 0.035))
+for side in (-1, 1):
+    for px in (-4.95, -3.52, -2.45, -1.38, -0.31, 0.76, 1.83, 2.90, 3.97, 4.92):
+        parts.append(cube("Window_Pillar_%s" % side, (px, side * 1.20, 2.43), (0.095, 0.15, 0.91), paint, 0.025))
 parts.append(cube("Roof_Cap", (-0.05, 0, 3.10), (10.2, 2.42, 0.18), paint, 0.08))
 parts.append(cube("Lower_Skirt", (0, 0, 0.48), (10.5, 2.50, 0.45), trim, 0.06))
 
@@ -169,7 +181,8 @@ bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.uv.smart_project(island_margin=0.012)
 bpy.ops.object.mode_set(mode="OBJECT")
-bus["asset_notice"] = "Original generic template; not an official Jetbus mesh."
+bus["asset_notice"] = "Original generic Indonesian three-axle coach; not an official Jetbus mesh or commercial mod replica."
+bus["interior_notice"] = "Includes basic original cockpit and 20 passenger seats; geometry is a concept blockout."
 bus["livery_uv"] = "UVMap - starter smart unwrap; verify panel islands before production."
 
 # Export UV guide for the joined mesh.
