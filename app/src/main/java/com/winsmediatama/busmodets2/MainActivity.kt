@@ -2,6 +2,8 @@ package com.winsmediatama.busmodets2
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.RectF
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint
 import android.graphics.Rect
@@ -29,10 +31,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -258,6 +263,8 @@ private fun TextureEditor(onBack: () -> Unit) {
     var selectedColor by remember { mutableStateOf(palette.first()) }
     var brushSize by remember { mutableFloatStateOf(10f) }
     var showUvWireframe by remember { mutableStateOf(true) }
+    var overlayText by remember { mutableStateOf("WINS EXPRESS") }
+    var logoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val uvPolygons = remember(context) {
         runCatching { loadObjUvPolygons(context) }.getOrDefault(emptyList())
@@ -265,11 +272,32 @@ private fun TextureEditor(onBack: () -> Unit) {
     var message by remember { mutableStateOf("Kanvas tekstur 2048 × 2048 • UV model ditampilkan sebagai panduan") }
     val scope = rememberCoroutineScope()
 
+    val pickLogo = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri).use { input ->
+                    requireNotNull(input) { "File logo tidak dapat dibuka." }.use { stream ->
+                        BitmapFactory.decodeStream(stream)
+                    }
+                }
+            }.onSuccess { decoded ->
+                if (decoded != null) {
+                    logoBitmap = decoded
+                    message = "Logo berhasil dimuat ke livery."
+                } else message = "Format gambar logo tidak dikenali."
+            }.onFailure { message = "Gagal membuka logo: ${it.message}" }
+        }
+    }
+
     val savePng = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("image/png")
     ) { uri ->
         if (uri != null) {
             val allStrokes = strokes.toList() + listOfNotNull(activeStroke)
+            val textToRender = overlayText.trim()
+            val logoToRender = logoBitmap
             scope.launch {
                 try {
                     withContext(Dispatchers.IO) {
@@ -297,6 +325,26 @@ private fun TextureEditor(onBack: () -> Unit) {
                                     canvas.drawPath(path, paint)
                                 }
                             }
+                        }
+                        if (textToRender.isNotBlank()) {
+                            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                color = selectedColor.toArgb()
+                                textSize = 112f
+                                textAlign = Paint.Align.CENTER
+                                typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+                                setShadowLayer(5f, 2f, 2f, android.graphics.Color.BLACK)
+                            }
+                            canvas.drawText(textToRender, 1024f, 1700f, textPaint)
+                        }
+                        logoToRender?.let { logo ->
+                            val maxWidth = 430f
+                            val maxHeight = 300f
+                            val scale = minOf(maxWidth / logo.width, maxHeight / logo.height)
+                            val w = logo.width * scale
+                            val h = logo.height * scale
+                            val left = 2048f * 0.68f
+                            val top = 2048f * 0.43f
+                            canvas.drawBitmap(logo, null, RectF(left, top, left + w, top + h), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
                         }
                         context.contentResolver.openOutputStream(uri).use { output ->
                             requireNotNull(output) { "Tidak dapat menyimpan file." }
@@ -396,6 +444,30 @@ private fun TextureEditor(onBack: () -> Unit) {
                         }
                     }
                 }
+                if (overlayText.isNotBlank()) {
+                    drawContext.canvas.nativeCanvas.drawText(
+                        overlayText,
+                        size.width / 2f,
+                        size.height * 0.84f,
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = selectedColor.toArgb()
+                            textSize = size.width * 0.055f
+                            textAlign = Paint.Align.CENTER
+                            typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+                            setShadowLayer(3f, 1f, 1f, android.graphics.Color.BLACK)
+                        }
+                    )
+                }
+                logoBitmap?.let { logo ->
+                    val image = logo.asImageBitmap()
+                    val targetWidth = (size.width * 0.21f).toInt().coerceAtLeast(1)
+                    val targetHeight = (targetWidth.toFloat() * logo.height / logo.width).toInt().coerceAtLeast(1)
+                    drawImage(
+                        image = image,
+                        dstOffset = IntOffset((size.width * 0.68f).toInt(), (size.height * 0.43f).toInt()),
+                        dstSize = IntSize(targetWidth, targetHeight)
+                    )
+                }
                 if (showUvWireframe) {
                     uvPolygons.forEach { polygon ->
                         val uvPath = Path().apply {
@@ -422,7 +494,22 @@ private fun TextureEditor(onBack: () -> Unit) {
                 Spacer(Modifier.weight(1f))
                 Text("${uvPolygons.size} UV faces", style = MaterialTheme.typography.labelSmall)
             }
-            Text("Warna kuas", style = MaterialTheme.typography.labelLarge)
+            OutlinedTextField(
+                value = overlayText,
+                onValueChange = { overlayText = it.take(28) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Tulisan livery") },
+                singleLine = true
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pickLogo.launch(arrayOf("image/png", "image/jpeg", "image/webp")) }, modifier = Modifier.weight(1f)) {
+                    Text(if (logoBitmap == null) "Pilih logo" else "Ganti logo")
+                }
+                OutlinedButton(onClick = { logoBitmap = null }, enabled = logoBitmap != null, modifier = Modifier.weight(1f)) {
+                    Text("Hapus logo")
+                }
+            }
+            Text("Warna kuas / tulisan", style = MaterialTheme.typography.labelLarge)
             ColorPalette(palette, selectedColor) { selectedColor = it }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Ukuran", modifier = Modifier.width(58.dp))
@@ -450,7 +537,7 @@ private fun TextureEditor(onBack: () -> Unit) {
             ) { Text("Ekspor UV Guide dari OBJ (SVG)") }
             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                "Sapuan kanvas memakai ruang UV 0–1 dari OBJ generik. Garis UV hanya panduan dan tidak ikut masuk ke PNG tekstur. Ini bukan UV resmi Jetbus 5.",
+                "Kanvas memakai UV OBJ generik. Tulisan dan logo dirender ke PNG; garis UV hanya panduan. Posisi logo dan teks masih preset, bukan UV resmi Jetbus 5.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
