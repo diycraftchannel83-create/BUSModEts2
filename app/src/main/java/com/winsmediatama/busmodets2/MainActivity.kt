@@ -26,6 +26,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -156,6 +159,12 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
     var yaw by remember { mutableFloatStateOf(-12f) }
     var liveryName by remember { mutableStateOf("WINS EXPRESS") }
     var stripeEnabled by remember { mutableStateOf(true) }
+    var textureEditor by remember { mutableStateOf(false) }
+
+    if (textureEditor) {
+        TextureEditor(onBack = { textureEditor = false })
+        return
+    }
 
     Scaffold { padding ->
         Column(
@@ -167,7 +176,10 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
                     Text("BUSModEts2", style = MaterialTheme.typography.headlineSmall)
                     Text("3D Bus Livery Studio • Jetbus-style coach", style = MaterialTheme.typography.bodySmall)
                 }
-                TextButton(onClick = onOpenInspector) { Text("SCS Inspector") }
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { textureEditor = true }) { Text("Texture Editor") }
+                    TextButton(onClick = onOpenInspector) { Text("SCS Inspector") }
+                }
             }
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 listOf("Realistis", "CAD").forEachIndexed { index, mode ->
@@ -228,6 +240,170 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
 }
 
 @Composable
+
+private data class TextureStroke(
+    val points: List<Offset>,
+    val color: Color,
+    val widthFraction: Float
+)
+
+@Composable
+private fun TextureEditor(onBack: () -> Unit) {
+    val palette = listOf(
+        Color(0xFF0D47A1), Color(0xFFE53935), Color(0xFFFFC107),
+        Color(0xFF00897B), Color(0xFFEEEEEE), Color(0xFF212121),
+        Color(0xFF7B1FA2), Color(0xFFFF6D00)
+    )
+    val strokes = remember { mutableStateListOf<TextureStroke>() }
+    var activeStroke by remember { mutableStateOf<TextureStroke?>(null) }
+    var selectedColor by remember { mutableStateOf(palette.first()) }
+    var brushSize by remember { mutableFloatStateOf(10f) }
+    var message by remember { mutableStateOf("Kanvas 2048 × 2048 • gambar motif livery di sini") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val savePng = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png")
+    ) { uri ->
+        if (uri != null) {
+            val allStrokes = strokes.toList() + listOfNotNull(activeStroke)
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val bitmap = Bitmap.createBitmap(2048, 2048, Bitmap.Config.ARGB_8888)
+                        val canvas = AndroidCanvas(bitmap)
+                        canvas.drawColor(android.graphics.Color.WHITE)
+                        allStrokes.forEach { stroke ->
+                            if (stroke.points.isNotEmpty()) {
+                                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                    color = stroke.color.toArgb()
+                                    style = Paint.Style.STROKE
+                                    strokeCap = Paint.Cap.ROUND
+                                    strokeJoin = Paint.Join.ROUND
+                                    strokeWidth = (stroke.widthFraction * 2048f).coerceAtLeast(1f)
+                                }
+                                val path = android.graphics.Path()
+                                val first = stroke.points.first()
+                                path.moveTo(first.x * 2048f, first.y * 2048f)
+                                stroke.points.drop(1).forEach { point ->
+                                    path.lineTo(point.x * 2048f, point.y * 2048f)
+                                }
+                                if (stroke.points.size == 1) {
+                                    canvas.drawCircle(first.x * 2048f, first.y * 2048f, paint.strokeWidth / 2f, Paint(paint).apply { style = Paint.Style.FILL })
+                                } else {
+                                    canvas.drawPath(path, paint)
+                                }
+                            }
+                        }
+                        context.contentResolver.openOutputStream(uri).use { output ->
+                            requireNotNull(output) { "Tidak dapat menyimpan file." }
+                            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                        }
+                        bitmap.recycle()
+                    }
+                    message = "PNG berhasil disimpan."
+                } catch (e: Exception) {
+                    message = "Gagal menyimpan: ${e.message ?: "kesalahan file"}"
+                }
+            }
+        }
+    }
+
+    Scaffold { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("UV Texture Editor", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                TextButton(onClick = onBack) { Text("Kembali") }
+            }
+            Text("Kanvas tekstur 2D • 2048 × 2048 px", style = MaterialTheme.typography.bodySmall)
+            Canvas(
+                Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp))
+                    .background(Color.White)
+                    .pointerInput(selectedColor, brushSize) {
+                        detectDragGestures(
+                            onDragStart = { point ->
+                                activeStroke = TextureStroke(
+                                    points = listOf(Offset(point.x / size.width, point.y / size.height)),
+                                    color = selectedColor,
+                                    widthFraction = brushSize / size.width
+                                )
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                val old = activeStroke ?: return@detectDragGestures
+                                activeStroke = old.copy(
+                                    points = old.points + Offset(
+                                        (change.position.x / size.width).coerceIn(0f, 1f),
+                                        (change.position.y / size.height).coerceIn(0f, 1f)
+                                    )
+                                )
+                            },
+                            onDragEnd = {
+                                activeStroke?.let { strokes.add(it) }
+                                activeStroke = null
+                            },
+                            onDragCancel = { activeStroke = null }
+                        )
+                    }
+            ) {
+                val visibleStrokes = strokes.toList() + listOfNotNull(activeStroke)
+                visibleStrokes.forEach { stroke ->
+                    if (stroke.points.isNotEmpty()) {
+                        val path = Path().apply {
+                            moveTo(stroke.points.first().x * size.width, stroke.points.first().y * size.height)
+                            stroke.points.drop(1).forEach { point ->
+                                lineTo(point.x * size.width, point.y * size.height)
+                            }
+                        }
+                        if (stroke.points.size == 1) {
+                            drawCircle(
+                                stroke.color,
+                                radius = stroke.widthFraction * size.width / 2f,
+                                center = Offset(stroke.points[0].x * size.width, stroke.points[0].y * size.height)
+                            )
+                        } else {
+                            drawPath(
+                                path, stroke.color,
+                                style = Stroke(width = stroke.widthFraction * size.width, cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+                }
+            }
+            Text("Warna kuas", style = MaterialTheme.typography.labelLarge)
+            ColorPalette(palette, selectedColor) { selectedColor = it }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Ukuran", modifier = Modifier.width(58.dp))
+                Slider(value = brushSize, onValueChange = { brushSize = it }, valueRange = 2f..30f)
+                Text("${brushSize.toInt()}", modifier = Modifier.width(28.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) },
+                    modifier = Modifier.weight(1f),
+                    enabled = strokes.isNotEmpty()
+                ) { Text("Undo") }
+                OutlinedButton(
+                    onClick = { strokes.clear(); activeStroke = null },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Hapus") }
+                Button(
+                    onClick = { savePng.launch("busmodets2_livery_texture.png") },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Simpan PNG") }
+            }
+            Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Catatan: kanvas ini masih berupa tekstur bebas, belum terikat pada UV asli Jetbus. Cocok untuk membuat konsep motif; cocokkan layout dan ukuran dengan template resmi sebelum dipasang ke mod.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
 private fun ColorPalette(colors: List<Color>, selected: Color, onSelect: (Color) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
         colors.forEach { color ->
