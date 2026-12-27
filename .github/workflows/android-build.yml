@@ -95,3 +95,78 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+  scs-resource-mod:
+    name: Export and package original coach SCS model resources
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender 3.6 LTS
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = Join-Path $env:RUNNER_TEMP "blender-3.6.23.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "blender36"
+          Invoke-WebRequest -Uri "https://download.blender.org/release/Blender3.6/blender-3.6.23-windows-x64.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $extract -Force
+          $blender = Get-ChildItem -Path $extract -Filter blender.exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $blender) { throw "Blender 3.6 executable not found." }
+          "BLENDER_EXE=$blender" | Out-File -FilePath $env:GITHUB_ENV -Append
+          & $blender --version
+      - name: Install official SCS Blender Tools 2.4.1
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = Join-Path $env:RUNNER_TEMP "scs_blender_tools_addon.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "scs_addon"
+          Invoke-WebRequest -Uri "https://github.com/SCSSoftware/BlenderTools/releases/latest/download/scs_blender_tools_addon.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $extract -Force
+          $addon = Get-ChildItem -Path $extract -Directory -Filter "io_scs_tools" -Recurse | Select-Object -First 1
+          if (-not $addon) { throw "io_scs_tools folder not found in official add-on archive." }
+          $env:BLENDER_USER_SCRIPTS = Join-Path $env:RUNNER_TEMP "blender_user"
+          $addons = Join-Path $env:BLENDER_USER_SCRIPTS "addons"
+          New-Item -ItemType Directory -Force -Path $addons | Out-Null
+          Copy-Item -Path $addon.FullName -Destination (Join-Path $addons "io_scs_tools") -Recurse -Force
+          "BLENDER_USER_SCRIPTS=$env:BLENDER_USER_SCRIPTS" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Download official SCS Conversion Tools 2.21 (ETS2 1.58+)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = Join-Path $env:RUNNER_TEMP "conversion_tools_2_21.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "scs_conversion_tools"
+          Invoke-WebRequest -Uri "https://download.eurotrucksimulator2.com/conversion_tools_2_21.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $extract -Force
+          $convert = Get-ChildItem -Path $extract -Filter "convert.cmd" -Recurse | Select-Object -First 1
+          if (-not $convert) { throw "convert.cmd not found in SCS Conversion Tools archive." }
+          "SCS_CONVERSION_TOOLS=$(Split-Path $convert.FullName -Parent)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Generate SCS mod metadata
+        shell: pwsh
+        run: python tools/ets2/create_scs_metadata.py --output build/scs_project
+      - name: Export GLB through official SCS Blender Tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          & $env:BLENDER_EXE --background --python tools/blender/export_glb_to_scs.py -- --input assets/models/original_indonesian_three_axle_coach.glb --project-base build/scs_project/base --model-name busmodets2_original_coach
+          if ($LASTEXITCODE -ne 0) { throw "SCS Blender Tools model export failed with exit code $LASTEXITCODE" }
+      - name: Validate SCS intermediate resources
+        shell: pwsh
+        run: |
+          python tools/ets2/validate_scs_project.py --project-base build/scs_project/base --manifest build/scs_project/manifest.sii --icon build/scs_project/mod_icon.png --description build/scs_project/mod_description.txt --json build/scs_project/preflight.json
+          if ($LASTEXITCODE -ne 0) { throw "SCS project preflight failed." }
+      - name: Convert and package SCS model resource mod
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python tools/ets2/build_scs_mod.py --project-base build/scs_project/base --conversion-tools $env:SCS_CONVERSION_TOOLS --manifest build/scs_project/manifest.sii --icon build/scs_project/mod_icon.png --description build/scs_project/mod_description.txt --output build/output/BUSModEts2_OriginalCoach_ModelResources.scs --mod-name "BUSModEts2 Original Coach Model Resources"
+          if ($LASTEXITCODE -ne 0) { throw "SCS conversion/package step failed." }
+      - name: Upload SCS model resource mod and diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: BUSModEts2-OriginalCoach-SCS-Prototype
+          path: |
+            build/output/BUSModEts2_OriginalCoach_ModelResources.scs
+            build/output/BUSModEts2_OriginalCoach_ModelResources.scs.report.json
+            build/scs_project/scs_export_report.json
+            build/scs_project/preflight.json
+          if-no-files-found: error
+          retention-days: 30
