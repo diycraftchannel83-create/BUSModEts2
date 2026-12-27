@@ -34,7 +34,7 @@ The exact definition structure is model- and base-vehicle-specific. For a skin o
 
 ## Stage C — run official conversion and package
 
-Install/extract the official SCS Conversion Tools for the target game and use a writable folder. Prepare `manifest.sii` from `tools/ets2/templates/manifest.sii.template`; replace every placeholder and ensure its icon/description references match the files supplied. Add the actual vehicle/skin definitions and all required resources to the exported project base.
+Install/extract the official SCS Conversion Tools for the target game and use a writable folder. The official SCS wiki currently lists Conversion Tools v2.21 for ETS2 1.58+; select the tool version matching the actual ETS2 target version. Prepare `manifest.sii` from `tools/ets2/templates/manifest.sii.template`; replace every placeholder and ensure its icon/description references match the files supplied. Add the actual vehicle/skin definitions and all required resources to the exported project base.
 
 Then run:
 
@@ -49,7 +49,7 @@ python tools/ets2/build_scs_mod.py `
   --mod-name "BUSModEts2 Jetbus 5"
 ```
 
-The runner copies the Conversion Tools into a temporary workspace, stages the project under `base/`, executes `convert.cmd`, checks for converted resources, requires both `.pmd` and `.pmg` by default, creates a ZIP-compatible `.scs`, reopens it, checks CRCs and verifies the manifest/model entries. A JSON report is written beside the `.scs` file. Use `--keep-work` to retain the temporary conversion log and workspace after failure.
+The runner copies the Conversion Tools into a temporary workspace, stages the project under `base/`, executes `convert.cmd`, locates the official converter output under `rsrc/**/@cache`, requires both `.pmd` and `.pmg` by default, and packages the *contents* of the converted cache at the mod archive root alongside `manifest.sii`. It then reopens the archive, checks CRCs and verifies the manifest/model entries. This follows the official SCS Conversion Tools packing layout. A JSON report is written beside the `.scs` file. Use `--keep-work` to retain the temporary conversion log and workspace after failure.
 
 The runner is a conversion orchestrator and packager, not a replacement for SCS Blender Tools or the official converter. It will fail if the Blender/SCS intermediate resources are absent or if the converter does not produce model binaries.
 
