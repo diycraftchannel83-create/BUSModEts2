@@ -79,7 +79,7 @@ def main() -> int:
         ("icon", args.icon, "icon"),
         ("description", args.description, "description_file"),
     ):
-        match = re.search(rf'(?m)^\\s*{key}\\s*:\\s*"([^"]+)"', manifest_text)
+        match = re.search(rf'(?m)^\s*{key}\s*:\s*"([^"]+)"', manifest_text)
         if match:
             if path is None or not path.is_file():
                 errors.append(f"Manifest references {key}='{match.group(1)}' but matching --{label} file was not supplied.")
@@ -126,7 +126,7 @@ def main() -> int:
     print(output)
     if args.json_path:
         args.json_path.parent.mkdir(parents=True, exist_ok=True)
-        args.json_path.write_text(output + "\\n", encoding="utf-8")
+        args.json_path.write_text(output + "\n", encoding="utf-8")
     return 1 if errors else 0
 
 
