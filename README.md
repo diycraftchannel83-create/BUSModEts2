@@ -4,7 +4,8 @@ Android-first livery concept editor with a desktop Blender asset-preparation com
 
 ## Implemented foundation
 - Kotlin + Jetpack Compose Android app.
-- Interactive Jetbus-style coach preview with drag-to-rotate perspective, body/accent palettes, striping toggle, and two presentation modes: Realistis and CAD.
+- Interactive Jetbus-style coach concept preview with drag-to-rotate perspective, body/accent palettes, striping toggle, and Realistis/CAD modes.
+- 2D texture painting canvas with color palette, adjustable brush, undo, clear, and 2048×2048 PNG export.
 - SCS archive index inspector with model/material/texture/definition counts and ZIP encryption-flag detection.
 - Original Blender-generated generic three-axle coach blockout plus starter UV layout script.
 - JSON compatibility profile catalog.
