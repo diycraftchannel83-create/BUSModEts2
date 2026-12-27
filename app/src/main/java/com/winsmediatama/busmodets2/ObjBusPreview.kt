@@ -167,6 +167,7 @@ internal fun ObjBusPreview(
                 face.uvPoints.size == face.points.size &&
                 face.uvPoints.all { it in mesh.uvs.indices }
             if (canTexture) {
+                drawPath(outline, fill)
                 drawIntoCanvas { composeCanvas ->
                     val nativeCanvas = composeCanvas.nativeCanvas
                     val bitmap = textureBitmap!!
