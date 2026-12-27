@@ -258,11 +258,11 @@ private fun TextureEditor(onBack: () -> Unit) {
     var selectedColor by remember { mutableStateOf(palette.first()) }
     var brushSize by remember { mutableFloatStateOf(10f) }
     var showUvWireframe by remember { mutableStateOf(true) }
-    val uvPolygons = remember(context = androidx.compose.ui.platform.LocalContext.current) {
-        runCatching { loadObjUvPolygons(androidx.compose.ui.platform.LocalContext.current) }.getOrDefault(emptyList())
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val uvPolygons = remember(context) {
+        runCatching { loadObjUvPolygons(context) }.getOrDefault(emptyList())
     }
     var message by remember { mutableStateOf("Kanvas tekstur 2048 × 2048 • UV model ditampilkan sebagai panduan") }
-    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
 
     val savePng = rememberLauncherForActivityResult(
