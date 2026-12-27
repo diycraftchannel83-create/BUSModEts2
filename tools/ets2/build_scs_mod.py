@@ -122,9 +122,12 @@ def main() -> int:
         if not rsrc_dir.is_dir():
             fail(f"converter did not create expected output directory: {rsrc_dir}")
 
-        converted = [p for p in rsrc_dir.rglob("*") if p.is_file()]
+        cache_dirs = sorted(p for p in rsrc_dir.rglob("@cache") if p.is_dir())
+        if not cache_dirs:
+            fail("official converter produced no rsrc/**/@cache directory; see conversion log.")
+        converted = [p for cache in cache_dirs for p in cache.rglob("*") if p.is_file()]
         if not converted:
-            fail("conversion completed without any files in rsrc/.")
+            fail("conversion completed but the @cache output is empty.")
         pmd = [p for p in converted if p.suffix.lower() == ".pmd"]
         pmg = [p for p in converted if p.suffix.lower() == ".pmg"]
         if not args.allow_no_model and (not pmd or not pmg):
@@ -137,7 +140,18 @@ def main() -> int:
         print(f"[3/5] Validating converted output: {len(converted)} files, {len(pmd)} PMD, {len(pmg)} PMG")
         package_root = temp_root / "package"
         package_root.mkdir()
-        copy_tree_contents(rsrc_dir, package_root)
+        # SCS docs specify packing the contents of each converted @cache
+        # directory, not the surrounding rsrc/base/@cache folder hierarchy.
+        for cache in cache_dirs:
+            for file in sorted(p for p in cache.rglob("*") if p.is_file()):
+                relative = file.relative_to(cache)
+                target = package_root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if target.exists():
+                    if sha256(target) != sha256(file):
+                        fail(f"conflicting converted resource from multiple mounts: {relative}")
+                else:
+                    shutil.copy2(file, target)
         shutil.copy2(manifest, package_root / "manifest.sii")
 
         icon_match = re.search(r'(?m)^\\s*icon\\s*:\\s*"([^"]+)"', manifest_text)
@@ -188,7 +202,7 @@ def main() -> int:
             "output": str(output),
             "sizeBytes": output.stat().st_size,
             "sha256": sha256(output),
-            "convertedFileCount": len(converted),
+            "convertedFileCount": len(converted),\n            "cacheDirectoryCount": len(cache_dirs),
             "pmdCount": len(pmd),
             "pmgCount": len(pmg),
             "packageEntryCount": len(names),
