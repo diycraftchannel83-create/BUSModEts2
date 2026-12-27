@@ -175,7 +175,7 @@ object GlbModelLoader {
                     uvsPresent = uvs != null
                 }
                 val localIndices = if (primitive.has("indices")) {
-                    readIndexAccessor(primitive.getInt("indices"), accessors, views, binary)
+                    readIndexAccessor(primitive.getInt("indices"), accessors, views, requireNotNull(binary) { "GLB binary chunk missing for index accessor." })
                 } else IntArray(count) { it }
                 require(localIndices.size % 3 == 0) { "Jumlah index primitive bukan kelipatan tiga." }
                 require(localIndices.all { it in 0 until count }) { "Index vertex berada di luar rentang POSITION." }
