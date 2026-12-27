@@ -10,7 +10,11 @@
       "modelGlb": "build/jetbus_style_template/jetbus_style_coach_template.glb",
       "uvTemplate": "build/jetbus_style_template/jetbus_style_coach_uv.png",
       "assetLicense": "Original generated blockout; verify Blender script output and refine before production use.",
-      "capabilities": ["concept-preview", "starter-uv", "custom-livery-colors"],
+      "capabilities": [
+        "concept-preview",
+        "starter-uv",
+        "custom-livery-colors"
+      ],
       "notes": "Generic three-axle Indonesian coach silhouette. Not an official Jetbus model and not a verified ETS2 mod UV."
     },
     {
@@ -32,6 +36,28 @@
       "notes": "Variants may use different UVs and texture paths."
     },
     {
+      "id": "jetbus-5-shd-hanzelart-edan",
+      "name": "Jetbus 5 SHD — Hanzelart × Edan Creation",
+      "family": "jetbus-5",
+      "status": "source-identified-awaiting-author-editable-assets",
+      "modelGlb": null,
+      "uvTemplate": null,
+      "sourcePage": "https://mods.to/L21W698b583a2a701",
+      "sourceArchive": null,
+      "creatorAttribution": [
+        "Hanzelart — base 3D",
+        "Edan Creation — conversion/editor 6x2"
+      ],
+      "permissionStatus": "User reports permission granted; written permission scope and asset delivery not yet attached to repository.",
+      "capabilities": [
+        "profile-shell",
+        "pending-author-model-import",
+        "pending-uv-material-map",
+        "pending-ets2-skin-export"
+      ],
+      "notes": "Do not populate modelGlb/uvTemplate or redistribute archive until an author-provided editable export or explicitly authorized unencrypted source is available. Keep source credits and permitted-use scope with the imported asset."
+    },
+    {
       "id": "jetbus-5-triple-axle-mizta-doel",
       "name": "Jetbus 5 Triple Axle Mizta Doel (BASE)",
       "family": "jetbus-5",
@@ -39,7 +65,18 @@
       "modelGlb": null,
       "uvTemplate": null,
       "sourceArchive": "BUS_Jetbus 5 Triple Axle Mizta Doel (BASE).scs",
-      "archiveStats": {"fileEntries": 889, "encryptedEntries": 889, "pmd": 122, "pmg": 122, "pma": 93, "pmc": 30, "mat": 153, "tobj": 183, "dds": 148, "sii": 36},
+      "archiveStats": {
+        "fileEntries": 889,
+        "encryptedEntries": 889,
+        "pmd": 122,
+        "pmg": 122,
+        "pma": 93,
+        "pmc": 30,
+        "mat": 153,
+        "tobj": 183,
+        "dds": 148,
+        "sii": 36
+      },
       "notes": "Index only. Payloads are encrypted, so the model and UV cannot be inspected. Use an authorized unencrypted source or official export."
     },
     {
