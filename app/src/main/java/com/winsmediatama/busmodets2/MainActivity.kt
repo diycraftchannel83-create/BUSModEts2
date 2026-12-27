@@ -75,7 +75,34 @@ private fun BusModHome(context: Context) {
     var error by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var editorMode by remember { mutableStateOf(true) }
+    var importedGlb by remember { mutableStateOf<GlbModel?>(null) }
+    var importingGlb by remember { mutableStateOf(false) }
+    var glbError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    val glbPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                importingGlb = true
+                glbError = null
+                try {
+                    importedGlb = withContext(Dispatchers.IO) {
+                        GlbModelLoader.load(
+                            context.contentResolver,
+                            uri,
+                            uri.lastPathSegment?.substringAfterLast('/') ?: "Imported model.glb"
+                        )
+                    }
+                } catch (e: Exception) {
+                    glbError = e.message ?: "Model GLB tidak dapat diimpor."
+                } finally {
+                    importingGlb = false
+                }
+            }
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -97,7 +124,13 @@ private fun BusModHome(context: Context) {
     }
 
     if (editorMode) {
-        LiveryStudio(onOpenInspector = { editorMode = false })
+        LiveryStudio(
+            onOpenInspector = { editorMode = false },
+            onImportGlb = { glbPicker.launch(arrayOf("model/gltf-binary", "application/octet-stream", "*/*")) },
+            importedGlb = importedGlb,
+            importingGlb = importingGlb,
+            glbError = glbError
+        )
     } else {
         Scaffold { padding ->
             LazyColumn(
@@ -154,7 +187,13 @@ private fun BusModHome(context: Context) {
 }
 
 @Composable
-private fun LiveryStudio(onOpenInspector: () -> Unit) {
+private fun LiveryStudio(
+    onOpenInspector: () -> Unit,
+    onImportGlb: () -> Unit,
+    importedGlb: GlbModel?,
+    importingGlb: Boolean,
+    glbError: String?
+) {
     val palette = listOf(
         Color(0xFF0D47A1), Color(0xFFE53935), Color(0xFFFFC107),
         Color(0xFF00897B), Color(0xFFEEEEEE), Color(0xFF212121),
@@ -185,9 +224,12 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("BUSModEts2", style = MaterialTheme.typography.headlineSmall)
-                    Text("OBJ 3D Livery Studio • model aset lokal", style = MaterialTheme.typography.bodySmall)
+                    Text(if (importedGlb != null) "GLB Model Studio • model impor" else "OBJ Livery Studio • model cadangan", style = MaterialTheme.typography.bodySmall)
                 }
                 Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = onImportGlb, enabled = !importingGlb) {
+                        Text(if (importingGlb) "Memuat GLB..." else "Impor GLB")
+                    }
                     TextButton(onClick = { textureEditor = true }) { Text("Texture Editor") }
                     TextButton(onClick = onOpenInspector) { Text("SCS Inspector") }
                 }
@@ -208,15 +250,38 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
                         Spacer(Modifier.weight(1f))
                         Text("Geser untuk putar", style = MaterialTheme.typography.labelSmall)
                     }
-                    ObjBusPreview(
-                        bodyColor = bodyColor,
-                        accentColor = accentColor,
-                        cadMode = viewMode == "CAD",
-                        stripeEnabled = stripeEnabled,
-                        rotation = yaw,
-                        textureBitmap = textureBitmap,
-                        onRotate = { yaw = (yaw + it * 0.65f).coerceIn(-150f, 150f) }
-                    )
+                    if (importedGlb != null) {
+                        GlbBusPreview(
+                            model = importedGlb,
+                            bodyColor = bodyColor,
+                            cadMode = viewMode == "CAD",
+                            rotation = yaw,
+                            textureBitmap = textureBitmap,
+                            onRotate = { yaw = (yaw + it * 0.65f).coerceIn(-150f, 150f) }
+                        )
+                    } else {
+                        ObjBusPreview(
+                            bodyColor = bodyColor,
+                            accentColor = accentColor,
+                            cadMode = viewMode == "CAD",
+                            stripeEnabled = stripeEnabled,
+                            rotation = yaw,
+                            textureBitmap = textureBitmap,
+                            onRotate = { yaw = (yaw + it * 0.65f).coerceIn(-150f, 150f) }
+                        )
+                    }
+                    importedGlb?.let { model ->
+                        Text(
+                            "${model.fileName} • ${model.vertexCount} vertex • ${model.triangleCount} segitiga • ${model.primitives.count { it.hasUv0 }} primitive ber-UV",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        model.warnings.take(3).forEach { warning ->
+                            Text(warning, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    glbError?.let { message ->
+                        Text("Impor GLB gagal: $message", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("Sudut: ${yaw.toInt()}°", style = MaterialTheme.typography.labelSmall)
                         Text(if (viewMode == "CAD") "Mode teknis • garis panel" else "Mode material • bayangan", style = MaterialTheme.typography.labelSmall)
@@ -243,7 +308,11 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
                 }
             }
             Text(
-                "Preview sekarang membaca mesh OBJ lokal dari app/src/main/assets. Model ini adalah blockout original, bukan model resmi Jetbus 5. UV editing dan ekspor skin SCS masih tahap berikutnya.",
+                if (importedGlb != null) {
+                    "Model GLB telah dimuat. Preview ini memakai proyeksi mesh dan dukungan UV dasar; material PBR, rig, animasi, kompresi mesh, dan ekspor skin SCS belum didukung."
+                } else {
+                    "Preview memakai mesh OBJ blockout original dari app/src/main/assets. Impor GLB tersedia untuk model yang Anda berhak gunakan; model ini bukan model resmi Jetbus 5."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
