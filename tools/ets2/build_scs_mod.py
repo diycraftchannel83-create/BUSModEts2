@@ -154,8 +154,8 @@ def main() -> int:
                     shutil.copy2(file, target)
         shutil.copy2(manifest, package_root / "manifest.sii")
 
-        icon_match = re.search(r'(?m)^\\s*icon\\s*:\\s*"([^"]+)"', manifest_text)
-        description_match = re.search(r'(?m)^\\s*description_file\\s*:\\s*"([^"]+)"', manifest_text)
+        icon_match = re.search(r'(?m)^\s*icon\s*:\s*"([^"]+)"', manifest_text)
+        description_match = re.search(r'(?m)^\s*description_file\s*:\s*"([^"]+)"', manifest_text)
         if icon_match:
             if not args.icon or not args.icon.is_file():
                 fail("manifest.sii references an icon; provide the matching --icon file.")
