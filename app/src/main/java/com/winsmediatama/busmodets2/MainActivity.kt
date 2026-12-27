@@ -308,6 +308,27 @@ private fun TextureEditor(onBack: () -> Unit) {
         }
     }
 
+    val saveUvGuide = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/svg+xml")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val svg = withContext(Dispatchers.IO) { buildUvGuideSvg(context) }
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri).use { output ->
+                            requireNotNull(output) { "Tidak dapat menyimpan UV guide." }
+                            output.write(svg.toByteArray(Charsets.UTF_8))
+                        }
+                    }
+                    message = "UV guide SVG berhasil disimpan dari koordinat OBJ."
+                } catch (e: Exception) {
+                    message = "Gagal ekspor UV: ${e.message ?: "kesalahan file"}"
+                }
+            }
+        }
+    }
+
     Scaffold { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).padding(14.dp),
@@ -394,9 +415,13 @@ private fun TextureEditor(onBack: () -> Unit) {
                     modifier = Modifier.weight(1f)
                 ) { Text("Simpan PNG") }
             }
+            OutlinedButton(
+                onClick = { saveUvGuide.launch("busmodets2_uv_guide.svg") },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Ekspor UV Guide dari OBJ (SVG)") }
             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                "Catatan: kanvas ini masih berupa tekstur bebas, belum terikat pada UV asli Jetbus. Cocok untuk membuat konsep motif; cocokkan layout dan ukuran dengan template resmi sebelum dipasang ke mod.",
+                "UV Guide memakai koordinat vt yang tertanam pada OBJ blockout generik. Ini bukan UV resmi Jetbus 5 dan belum menghubungkan sapuan kanvas ke permukaan 3D.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
