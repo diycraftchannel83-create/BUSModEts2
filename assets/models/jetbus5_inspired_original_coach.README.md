@@ -24,3 +24,19 @@ generator is rerun. Regenerate with Blender 3.6+ using
 then inspect the resulting GLB and UV guide before replacing the committed
 asset. This source change does not claim a completed SCS conversion or an
 exact Jetbus 5 replica.
+
+
+## Latest GLB geometry revision
+
+The committed GLB now includes an additional exterior-detail mesh containing:
+- Curved panoramic front windscreen geometry.
+- Wheel-arch trim for all three axles on both sides.
+- Front grille, headlamps and amber indicators.
+- Rear tail lamps and reverse lenses.
+- Left/right mirror arms and housings.
+- Destination display and roof A/C pod.
+
+This is a geometry-level refinement of the original blockout. It remains a generic,
+Jetbus-inspired coach, not an exact commercial Jetbus 5 model. The next modeling
+pass should address the cabin shell/openings and interior visibility before
+production UV cleanup and SCS authoring.
