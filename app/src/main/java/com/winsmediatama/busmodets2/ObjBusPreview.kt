@@ -218,3 +218,106 @@ internal fun ObjBusPreview(
 
 private inline fun <T> List<T>.averageOf(selector: (T) -> Float): Float =
     if (isEmpty()) 0f else sumOf { selector(it).toDouble() }.toFloat() / size
+
+
+/** Lightweight projected preview for imported GLB geometry; not a full PBR renderer. */
+@Composable
+internal fun GlbBusPreview(
+    model: GlbModel,
+    bodyColor: Color,
+    cadMode: Boolean,
+    rotation: Float,
+    textureBitmap: Bitmap?,
+    onRotate: (Float) -> Unit
+) {
+    Canvas(
+        Modifier.fillMaxWidth().height(220.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (cadMode) Color(0xFFF5F7FA) else Color(0xFF17212B))
+            .pointerInput(Unit) {
+                detectDragGestures { change, drag ->
+                    change.consume()
+                    onRotate(drag.x)
+                }
+            }
+    ) {
+        if (cadMode) {
+            val step = 24.dp.toPx()
+            var gx = 0f
+            while (gx < size.width) {
+                drawLine(Color(0xFFDCE3EA), androidx.compose.ui.geometry.Offset(gx, 0f), androidx.compose.ui.geometry.Offset(gx, size.height), 1f)
+                gx += step
+            }
+            var gy = 0f
+            while (gy < size.height) {
+                drawLine(Color(0xFFDCE3EA), androidx.compose.ui.geometry.Offset(0f, gy), androidx.compose.ui.geometry.Offset(size.width, gy), 1f)
+                gy += step
+            }
+        }
+        val minX = model.vertices.minOf { it.x }; val maxX = model.vertices.maxOf { it.x }
+        val minY = model.vertices.minOf { it.y }; val maxY = model.vertices.maxOf { it.y }
+        val minZ = model.vertices.minOf { it.z }; val maxZ = model.vertices.maxOf { it.z }
+        val cx = (minX + maxX) / 2f; val cy = (minY + maxY) / 2f; val cz = (minZ + maxZ) / 2f
+        val yaw = Math.toRadians((rotation + 90f).toDouble()).toFloat()
+        val projected = model.vertices.map { v ->
+            val x = v.x - cx; val y = v.y - cy; val z = v.z - cz
+            val rx = x * cos(yaw) - z * sin(yaw)
+            val rz = x * sin(yaw) + z * cos(yaw)
+            Triple(rx, y, rz)
+        }
+        val span = maxOf(maxX - minX, maxY - minY, maxZ - minZ).coerceAtLeast(0.001f)
+        val scale = minOf(size.width * 0.78f / span, size.height * 0.72f / span)
+        val centerX = size.width * 0.5f
+        val centerY = size.height * 0.58f
+        val ordered = model.triangles.sortedBy { tri ->
+            (projected[tri.a].third + projected[tri.b].third + projected[tri.c].third) / 3f
+        }
+        ordered.forEach { tri ->
+            val points = listOf(tri.a, tri.b, tri.c).map { index ->
+                val p = projected[index]
+                androidx.compose.ui.geometry.Offset(centerX + p.first * scale, centerY - p.second * scale)
+            }
+            val outline = Path().apply {
+                moveTo(points[0].x, points[0].y)
+                lineTo(points[1].x, points[1].y)
+                lineTo(points[2].x, points[2].y)
+                close()
+            }
+            val fill = if (cadMode) Color(0xFFE5EDF3) else bodyColor
+            val uvReady = textureBitmap != null &&
+                listOf(tri.a, tri.b, tri.c).all { model.vertices[it].u != null && model.vertices[it].v != null }
+            if (uvReady) {
+                drawPath(outline, fill)
+                drawIntoCanvas { composeCanvas ->
+                    val bitmap = textureBitmap!!
+                    val selected = listOf(tri.a, tri.b, tri.c).map { model.vertices[it] }
+                    val src = FloatArray(6)
+                    val dst = FloatArray(6)
+                    selected.forEachIndexed { index, vertex ->
+                        src[index * 2] = vertex.u!! * bitmap.width
+                        src[index * 2 + 1] = (1f - vertex.v!!) * bitmap.height
+                        dst[index * 2] = points[index].x
+                        dst[index * 2 + 1] = points[index].y
+                    }
+                    val matrix = Matrix()
+                    if (matrix.setPolyToPoly(src, 0, dst, 0, 3)) {
+                        val clip = AndroidPath().apply {
+                            moveTo(points[0].x, points[0].y)
+                            lineTo(points[1].x, points[1].y)
+                            lineTo(points[2].x, points[2].y)
+                            close()
+                        }
+                        composeCanvas.nativeCanvas.save()
+                        composeCanvas.nativeCanvas.clipPath(clip)
+                        composeCanvas.nativeCanvas.drawBitmap(
+                            bitmap, matrix,
+                            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                        )
+                        composeCanvas.nativeCanvas.restore()
+                    }
+                }
+            } else drawPath(outline, fill)
+            drawPath(outline, if (cadMode) Color(0xFF526777) else Color.Black.copy(alpha = 0.30f), style = Stroke(0.55f))
+        }
+    }
+}
