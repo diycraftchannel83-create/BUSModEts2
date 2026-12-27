@@ -23,16 +23,12 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender curl
+          sudo apt-get install -y blender
           blender --version
-          BLENDER_PYTHON="$(blender --background --python-expr 'import bpy; print(bpy.app.binary_path_python)' 2>&1 | grep '^/' | tail -n 1)"
-          test -x "$BLENDER_PYTHON"
-          curl -fsSL https://bootstrap.pypa.io/get-pip.py -o /tmp/get-pip.py
-          "$BLENDER_PYTHON" /tmp/get-pip.py
-          "$BLENDER_PYTHON" -m pip install --no-cache-dir numpy
-          "$BLENDER_PYTHON" -c "import numpy; print('Blender numpy:', numpy.__version__)"
+          python3 -m pip install --target /tmp/blender-python-deps --only-binary=:all: --python-version 3.11 --implementation cp --abi cp311 --platform manylinux_2_17_x86_64 numpy
+          PYTHONPATH=/tmp/blender-python-deps blender --background --python-expr "import numpy; print('Blender NumPy:', numpy.__version__)" --python-expr "import bpy; print('Blender version:', bpy.app.version_string)"
       - name: Generate original three-axle coach
-        run: blender --background --python tools/blender/generate_jetbus_style_template.py
+        run: PYTHONPATH=/tmp/blender-python-deps blender --background --python tools/blender/generate_jetbus_style_template.py
       - name: Validate generated GLB and UV guide
         run: |
           python3 - <<'PY'
