@@ -44,6 +44,11 @@ def main():
     bpy.ops.object.delete(use_global=False)
 
     addon_utils.enable("io_scs_tools", default_set=True, persistent=True)
+    # The official add-on's immediate progress messenger calls wm.redraw_timer,
+    # which is unavailable in Blender --background. Keep file/console logging,
+    # but disable only the viewport redraw callback for headless export.
+    from io_scs_tools.utils import printout as scs_printout
+    scs_printout.immediate_messenger.report_message_and_redraw = lambda message: None
     if "io_scs_tools" not in bpy.context.preferences.addons:
         raise SystemExit("Official SCS Blender Tools add-on failed to enable.")
 
