@@ -63,25 +63,33 @@ The runner is a conversion orchestrator and packager, not a replacement for SCS 
 
 Archive CRC validation is not a substitute for in-game validation. The `.scs` file must not be described as tested until it has been loaded in the target game.
 
-## Current Jetbus 5 SHD blocker
+## Asset source and scope
 
-The repository still does not contain the author-provided editable Hanzelart × Edan Creation model package or its source-specific vehicle/skin definitions. The earlier sample `.scs` was indexed only; its payload entries were encrypted and were not decrypted. Therefore this repository now has the conversion workflow, but cannot truthfully produce the final Jetbus 5 SHD `.scs` model until the authorized editable asset and required source definitions are supplied.
+The selected fallback is the repository's own original generic Indonesian three-axle coach. It is not an exact Jetbus 5 replica and must not be labelled as an official Adiputro/Jetbus model. The previously supplied encrypted sample archive is not used as an editable source; no decryption or protection bypass is part of this project.
 
-Keep creator attribution and permission scope with the source. Do not redistribute model files unless the permission explicitly covers it.
+A standalone bus still needs a complete ETS2 integration target: a compatible vehicle/chassis definition set, wheel and accessory setup, locators, collision, SCS materials, model hierarchy, and all dependent resources. These cannot be safely invented from a GLB alone. The current model is therefore a model-development asset, not yet a drivable ETS2 vehicle.
 
-## No-build policy
-
-This is a desktop asset-conversion workflow. No Android build or APK test is required to run the Blender/SCS pipeline. In the current development phase, do not run the app build or claim a successful ETS2 game test before the user performs the requested final PC validation.
-
+Keep the model's original authorship notice and do not bundle third-party content unless the permission explicitly covers redistribution.
 
 ## Original coach asset development
 
-The repository's own generated model is the selected fallback when no authorized third-party editable model is available. It is an original generic Indonesian three-axle coach concept, not an exact Jetbus 5 replica. The Blender generator now creates a lower livery shell with window openings, upper rails and pillars, translucent glazing, a basic cockpit, steering wheel, driver seat, and 20 passenger seats. The UV is a starter smart unwrap and must be reviewed before livery production.
+The repository's own generated model is the selected fallback when no authorized third-party editable model is available. It is an original generic Indonesian three-axle coach concept, not an exact Jetbus 5 replica. The Blender generator now creates a lower livery shell with window openings, upper rails and pillars, translucent glazing, a cabin floor, right-hand-drive cockpit, steering wheel, driver seat, and 20 passenger seats. The UV is a starter smart unwrap and must be reviewed before livery production.
 
-Run the generator on a Windows workstation with Blender 3.6+:
+The GitHub Actions workflow runs the generator with Blender on Ubuntu, validates the GLB 2.0 header and embedded mesh/material data, and commits the generated GLB and UV guide into assets/models/ and assets/uv/. It also uploads a downloadable CI artifact. To regenerate locally, run on a workstation with Blender 3.6+:
 
 ```powershell
 blender --background --python tools/blender/generate_jetbus_style_template.py
 ```
 
 This creates the GLB and UV guide under `build/jetbus_style_template/`. Review the GLB in Blender before proceeding to SCS authoring. The generated concept is not yet a complete standalone ETS2 vehicle: vehicle definitions, chassis/engine data, wheel setups, locators, collision, SCS shader materials, and model export settings must be completed against the chosen game version and vehicle integration target.
+
+## Automated builds and current completion boundary
+
+The repository workflow now has two independent jobs: generate/validate the original coach GLB and UV guide, and assemble the Android debug APK with JDK 17 and Gradle 8.9. Successful runs upload original-coach-glb-and-uv and BUSModEts2-debug-apk artifacts. A workflow definition or commit alone is not proof of a successful run; check the Actions run and artifact list before declaring either output built.
+
+The SCS conversion stage remains a Windows/toolchain stage. Install the official SCS Blender Tools add-on and the Conversion Tools version matching the installed ETS2 version. SCS documentation explains that Blender Tools export intermediate PIM resources and Conversion Tools convert the complete resource tree into game binary resources before packing. The conversion runner in this repository invokes convert.cmd, so it must be run on Windows with the official tool folder present. Final .scs packaging and in-game validation are not complete until the required SCS intermediate resources and actual vehicle integration definitions exist.
+
+Official references:
+- https://modding.scssoft.com/wiki/Documentation/Tools/Conversion_Tools
+- https://modding.scssoft.com/wiki/Documentation/Tools/SCS_Blender_Tools/Export
+- https://modding.scssoft.com/wiki/Documentation/Tools/SCS_Blender_Tools/Conversion_Helper
