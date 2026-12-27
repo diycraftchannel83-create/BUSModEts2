@@ -167,9 +167,13 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
     var liveryName by remember { mutableStateOf("WINS EXPRESS") }
     var stripeEnabled by remember { mutableStateOf(true) }
     var textureEditor by remember { mutableStateOf(false) }
+    var textureBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     if (textureEditor) {
-        TextureEditor(onBack = { textureEditor = false })
+        TextureEditor(
+            onBack = { textureEditor = false },
+            onTextureSaved = { textureBitmap = it }
+        )
         return
     }
 
@@ -210,6 +214,7 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
                         cadMode = viewMode == "CAD",
                         stripeEnabled = stripeEnabled,
                         rotation = yaw,
+                        textureBitmap = textureBitmap,
                         onRotate = { yaw = (yaw + it * 0.65f).coerceIn(-150f, 150f) }
                     )
                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -253,7 +258,7 @@ private data class TextureStroke(
 )
 
 @Composable
-private fun TextureEditor(onBack: () -> Unit) {
+private fun TextureEditor(onBack: () -> Unit, onTextureSaved: (Bitmap) -> Unit) {
     val palette = listOf(
         Color(0xFF0D47A1), Color(0xFFE53935), Color(0xFFFFC107),
         Color(0xFF00897B), Color(0xFFEEEEEE), Color(0xFF212121),
@@ -308,7 +313,7 @@ private fun TextureEditor(onBack: () -> Unit) {
             val logoToRender = logoBitmap
             scope.launch {
                 try {
-                    withContext(Dispatchers.IO) {
+                    val renderedBitmap = withContext(Dispatchers.IO) {
                         val bitmap = Bitmap.createBitmap(2048, 2048, Bitmap.Config.ARGB_8888)
                         val canvas = AndroidCanvas(bitmap)
                         canvas.drawColor(android.graphics.Color.WHITE)
@@ -358,9 +363,10 @@ private fun TextureEditor(onBack: () -> Unit) {
                             requireNotNull(output) { "Tidak dapat menyimpan file." }
                             bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
                         }
-                        bitmap.recycle()
+                        bitmap
                     }
-                    message = "PNG berhasil disimpan."
+                    onTextureSaved(renderedBitmap)
+                    message = "PNG berhasil disimpan dan diterapkan ke preview 3D."
                 } catch (e: Exception) {
                     message = "Gagal menyimpan: ${e.message ?: "kesalahan file"}"
                 }
