@@ -10,6 +10,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: busmodets2-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   generate-coach:
     name: Generate and validate original coach GLB + UV
