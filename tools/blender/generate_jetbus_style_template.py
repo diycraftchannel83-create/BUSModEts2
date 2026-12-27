@@ -66,7 +66,7 @@ for side in (-1, 1):
     parts.append(cube("Side_Accent_%s" % side, (0, side * 1.27, 1.10), (10.3, 0.045, 0.12), metal, 0.018))
 
 # Windscreen and rear glass.
-parts.append(cube("Front_Windscreen", (5.405, 0, 2.38), (0.035, 2.05, 1.05), glass, 0.05))
+# Front windscreen is generated as a bowed mesh below.
 parts.append(cube("Rear_Glass", (-5.405, 0, 2.38), (0.035, 1.95, 0.92), glass, 0.05))
 parts.append(cube("Front_Bumper", (5.48, 0, 0.48), (0.34, 2.45, 0.38), trim, 0.08))
 parts.append(cube("Rear_Bumper", (-5.48, 0, 0.48), (0.34, 2.45, 0.38), trim, 0.08))
