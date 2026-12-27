@@ -266,6 +266,13 @@ private fun TextureEditor(onBack: () -> Unit) {
     var showUvWireframe by remember { mutableStateOf(true) }
     var overlayText by remember { mutableStateOf("WINS EXPRESS") }
     var logoBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var moveTarget by remember { mutableStateOf("BRUSH") }
+    var textX by remember { mutableFloatStateOf(0.50f) }
+    var textY by remember { mutableFloatStateOf(0.84f) }
+    var textScale by remember { mutableFloatStateOf(0.055f) }
+    var logoX by remember { mutableFloatStateOf(0.68f) }
+    var logoY by remember { mutableFloatStateOf(0.43f) }
+    var logoScale by remember { mutableFloatStateOf(0.21f) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val uvPolygons = remember(context) {
         runCatching { loadObjUvPolygons(context) }.getOrDefault(emptyList())
@@ -330,21 +337,21 @@ private fun TextureEditor(onBack: () -> Unit) {
                         if (textToRender.isNotBlank()) {
                             val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                                 color = selectedColor.toArgb()
-                                textSize = 112f
+                                textSize = 2048f * textScale
                                 textAlign = Paint.Align.CENTER
                                 typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
                                 setShadowLayer(5f, 2f, 2f, android.graphics.Color.BLACK)
                             }
-                            canvas.drawText(textToRender, 1024f, 1700f, textPaint)
+                            canvas.drawText(textToRender, 2048f * textX, 2048f * textY, textPaint)
                         }
                         logoToRender?.let { logo ->
-                            val maxWidth = 430f
-                            val maxHeight = 300f
+                            val maxWidth = 2048f * logoScale
+                            val maxHeight = 2048f * logoScale
                             val scale = minOf(maxWidth / logo.width, maxHeight / logo.height)
                             val w = logo.width * scale
                             val h = logo.height * scale
-                            val left = 2048f * 0.68f
-                            val top = 2048f * 0.43f
+                            val left = 2048f * logoX
+                            val top = 2048f * logoY
                             canvas.drawBitmap(logo, null, RectF(left, top, left + w, top + h), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
                         }
                         context.contentResolver.openOutputStream(uri).use { output ->
@@ -395,27 +402,41 @@ private fun TextureEditor(onBack: () -> Unit) {
             Canvas(
                 Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp))
                     .background(Color.White)
-                    .pointerInput(selectedColor, brushSize) {
+                    .pointerInput(selectedColor, brushSize, moveTarget) {
                         detectDragGestures(
                             onDragStart = { point ->
-                                activeStroke = TextureStroke(
-                                    points = listOf(Offset(point.x / size.width, point.y / size.height)),
-                                    color = selectedColor,
-                                    widthFraction = brushSize / size.width
-                                )
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                val old = activeStroke ?: return@detectDragGestures
-                                activeStroke = old.copy(
-                                    points = old.points + Offset(
-                                        (change.position.x / size.width).coerceIn(0f, 1f),
-                                        (change.position.y / size.height).coerceIn(0f, 1f)
+                                if (moveTarget == "BRUSH") {
+                                    activeStroke = TextureStroke(
+                                        points = listOf(Offset(point.x / size.width, point.y / size.height)),
+                                        color = selectedColor,
+                                        widthFraction = brushSize / size.width
                                     )
-                                )
+                                }
+                            },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                val dx = dragAmount.x / size.width
+                                val dy = dragAmount.y / size.height
+                                when (moveTarget) {
+                                    "TEXT" -> {
+                                        textX = (textX + dx).coerceIn(0.05f, 0.95f)
+                                        textY = (textY + dy).coerceIn(0.05f, 0.95f)
+                                    }
+                                    "LOGO" -> {
+                                        logoX = (logoX + dx).coerceIn(0f, 0.85f)
+                                        logoY = (logoY + dy).coerceIn(0f, 0.85f)
+                                    }
+                                    else -> {
+                                        val old = activeStroke ?: return@detectDragGestures
+                                        activeStroke = old.copy(points = old.points + Offset(
+                                            (change.position.x / size.width).coerceIn(0f, 1f),
+                                            (change.position.y / size.height).coerceIn(0f, 1f)
+                                        ))
+                                    }
+                                }
                             },
                             onDragEnd = {
-                                activeStroke?.let { strokes.add(it) }
+                                if (moveTarget == "BRUSH") activeStroke?.let { strokes.add(it) }
                                 activeStroke = null
                             },
                             onDragCancel = { activeStroke = null }
@@ -448,11 +469,11 @@ private fun TextureEditor(onBack: () -> Unit) {
                 if (overlayText.isNotBlank()) {
                     drawContext.canvas.nativeCanvas.drawText(
                         overlayText,
-                        size.width / 2f,
-                        size.height * 0.84f,
+                        size.width * textX,
+                        size.height * textY,
                         Paint(Paint.ANTI_ALIAS_FLAG).apply {
                             color = selectedColor.toArgb()
-                            textSize = size.width * 0.055f
+                            textSize = size.width * textScale
                             textAlign = Paint.Align.CENTER
                             typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
                             setShadowLayer(3f, 1f, 1f, android.graphics.Color.BLACK)
@@ -461,11 +482,11 @@ private fun TextureEditor(onBack: () -> Unit) {
                 }
                 logoBitmap?.let { logo ->
                     val image = logo.asImageBitmap()
-                    val targetWidth = (size.width * 0.21f).toInt().coerceAtLeast(1)
+                    val targetWidth = (size.width * logoScale).toInt().coerceAtLeast(1)
                     val targetHeight = (targetWidth.toFloat() * logo.height / logo.width).toInt().coerceAtLeast(1)
                     drawImage(
                         image = image,
-                        dstOffset = IntOffset((size.width * 0.68f).toInt(), (size.height * 0.43f).toInt()),
+                        dstOffset = IntOffset((size.width * logoX).toInt(), (size.height * logoY).toInt()),
                         dstSize = IntSize(targetWidth, targetHeight)
                     )
                 }
@@ -502,6 +523,21 @@ private fun TextureEditor(onBack: () -> Unit) {
                 label = { Text("Tulisan livery") },
                 singleLine = true
             )
+            Text("Mode kanvas", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("BRUSH" to "Kuas", "TEXT" to "Geser teks", "LOGO" to "Geser logo").forEach { (value, label) ->
+                    FilterChip(selected = moveTarget == value, onClick = { moveTarget = value }, label = { Text(label) })
+                }
+            }
+            if (moveTarget == "TEXT") {
+                Text("Ukuran teks")
+                Slider(value = textScale, onValueChange = { textScale = it }, valueRange = 0.025f..0.10f)
+            }
+            if (moveTarget == "LOGO") {
+                Text("Ukuran logo")
+                Slider(value = logoScale, onValueChange = { logoScale = it }, valueRange = 0.08f..0.38f)
+            }
+            Text("Seret objek pada kanvas untuk mengubah posisinya.", style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { pickLogo.launch(arrayOf("image/png", "image/jpeg", "image/webp")) }, modifier = Modifier.weight(1f)) {
                     Text(if (logoBitmap == null) "Pilih logo" else "Ganti logo")
@@ -538,7 +574,7 @@ private fun TextureEditor(onBack: () -> Unit) {
             ) { Text("Ekspor UV Guide dari OBJ (SVG)") }
             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                "Kanvas memakai UV OBJ generik. Tulisan dan logo dirender ke PNG; garis UV hanya panduan. Posisi logo dan teks masih preset, bukan UV resmi Jetbus 5.",
+                "Kanvas memakai UV OBJ generik. Tulisan dan logo dirender ke PNG; garis UV hanya panduan. Posisi teks/logo dapat digeser dan ukurannya diubah; UV tetap generik, bukan UV resmi Jetbus 5.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
