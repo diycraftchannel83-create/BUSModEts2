@@ -15,7 +15,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "build", "jetbus_style_template")
 os.makedirs(OUT, exist_ok=True)
 GLB = os.path.join(OUT, "jetbus_style_coach_template.glb")
-UV = os.path.join(OUT, "jetbus_style_coach_uv.png")
+UV = os.path.join(OUT, "jetbus_style_coach_uv.svg")
 
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
@@ -220,11 +220,27 @@ bus["asset_notice"] = "Original generic Indonesian three-axle coach; not an offi
 bus["interior_notice"] = "Includes basic original cockpit and 20 passenger seats; geometry is a concept blockout."
 bus["livery_uv"] = "UVMap - starter smart unwrap; verify panel islands before production."
 
-# Export UV guide for the joined mesh.
-bpy.ops.object.mode_set(mode="EDIT")
-bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.export_layout(filepath=UV, size=(2048, 2048), opacity=0.72)
-bpy.ops.object.mode_set(mode="OBJECT")
+# Export a deterministic SVG UV guide without Blender's GPU-dependent UV layout operator.
+# This works in both GUI and headless/background Blender sessions.
+uv_layer = bus.data.uv_layers.active
+if uv_layer is None:
+    raise RuntimeError("Smart UV projection did not create an active UV layer.")
+svg_parts = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 2048 2048">',
+    '<rect width="2048" height="2048" fill="#ffffff"/>',
+    '<g fill="none" stroke="#25364a" stroke-width="1.25" stroke-linejoin="round">'
+]
+for polygon in bus.data.polygons:
+    coords = []
+    for loop_index in polygon.loop_indices:
+        uv = uv_layer.data[loop_index].uv
+        coords.append("%.2f,%.2f" % (uv.x * 2048.0, (1.0 - uv.y) * 2048.0))
+    if len(coords) >= 3:
+        svg_parts.append('<polygon points="%s"/>' % " ".join(coords))
+svg_parts.extend(['</g>', '</svg>'])
+with open(UV, "w", encoding="utf-8") as svg_file:
+    svg_file.write("\n".join(svg_parts))
 
 bpy.ops.object.select_all(action="DESELECT")
 bus.select_set(True)
