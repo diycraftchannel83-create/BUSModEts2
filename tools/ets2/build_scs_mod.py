@@ -106,14 +106,24 @@ def main() -> int:
         copy_tree_contents(project, base_dir)
 
         print(f"[2/5] Running official conversion command ({len(candidates)} source resources detected)")
-        completed = subprocess.run(
-            ["cmd.exe", "/d", "/s", "/c", "convert.cmd"],
-            cwd=str(workspace),
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            errors="replace",
-        )
+        try:
+            completed = subprocess.run(
+                ["cmd.exe", "/d", "/s", "/c", "convert.cmd"],
+                cwd=str(workspace),
+                stdin=subprocess.DEVNULL,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                errors="replace",
+                timeout=600,
+            )
+        except subprocess.TimeoutExpired as exc:
+            partial = exc.stdout or ""
+            if isinstance(partial, bytes):
+                partial = partial.decode("utf-8", errors="replace")
+            log_path = temp_root / "conversion.log"
+            log_path.write_text(partial, encoding="utf-8", errors="replace")
+            fail(f"convert.cmd exceeded the 600-second limit; see {log_path}")
         log_path = temp_root / "conversion.log"
         log_path.write_text(completed.stdout or "", encoding="utf-8", errors="replace")
         print(completed.stdout[-12000:] if completed.stdout else "(converter produced no console output)")
