@@ -1,0 +1,12 @@
+SiiNunit
+{
+mod_package : .package_name
+{
+    package_version: "1.0"
+    display_name: "REPLACE_WITH_MOD_NAME"
+    author: "REPLACE_WITH_AUTHOR"
+    category[]: "truck"
+    icon: "mod_icon.jpg"
+    description_file: "mod_description.txt"
+}
+}
