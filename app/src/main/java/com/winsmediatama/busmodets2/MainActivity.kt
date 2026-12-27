@@ -240,8 +240,6 @@ private fun LiveryStudio(onOpenInspector: () -> Unit) {
     }
 }
 
-@Composable
-
 private data class TextureStroke(
     val points: List<Offset>,
     val color: Color,
@@ -405,6 +403,7 @@ private fun TextureEditor(onBack: () -> Unit) {
     }
 }
 
+@Composable
 private fun ColorPalette(colors: List<Color>, selected: Color, onSelect: (Color) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
         colors.forEach { color ->
