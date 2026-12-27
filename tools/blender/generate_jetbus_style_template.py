@@ -89,6 +89,74 @@ for x in (3.55, -2.65, -4.15):
         hub.data.materials.append(metal)
         parts.append(hub)
 
+
+# Front/rear lighting and exterior details. Front remains +X.
+headlamp = material("HEADLAMP_LENS", (0.82, 0.91, 1.0), 0.18, 0.18)
+tail_lamp = material("TAIL_LAMP_RED", (0.62, 0.018, 0.025), 0.12, 0.24)
+signal = material("TURN_SIGNAL_AMBER", (1.0, 0.34, 0.025), 0.05, 0.28)
+grille = material("FRONT_GRILLE", (0.025, 0.032, 0.04), 0.35, 0.48)
+mirror_mat = material("MIRROR_HOUSING", (0.055, 0.065, 0.08), 0.35, 0.3)
+
+def mesh_part(name, vertices, faces, mat):
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    mesh.from_pydata(vertices, [], faces)
+    mesh.materials.append(mat)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    parts.append(obj)
+    return obj
+
+# A gently bowed, slanted panoramic windscreen instead of a flat cube.
+verts, faces = [], []
+rows, cols = 5, 12
+for iz in range(rows):
+    z = 1.93 + iz * 0.225
+    for iy in range(cols + 1):
+        y = -1.04 + iy * (2.08 / cols)
+        bow = 0.075 * (1.0 - (y / 1.04) ** 2)
+        x = 5.365 - (z - 2.38) * 0.13 - bow
+        verts.append((x, y, z))
+for iz in range(rows - 1):
+    for iy in range(cols):
+        a = iz * (cols + 1) + iy
+        b = a + 1
+        c = b + cols + 1
+        d = a + cols + 1
+        faces.append((a, b, c, d))
+mesh_part("Curved_Panoramic_Windscreen", verts, faces, glass)
+
+# Dark wheel-arch liners/trim follow the upper half of each wheel.
+for axle_x in (3.55, -2.65, -4.15):
+    for side in (-1, 1):
+        verts, faces = [], []
+        segments = 24
+        for i in range(segments + 1):
+            angle = math.pi * i / segments
+            for radius in (0.61, 0.72):
+                x = axle_x + radius * math.cos(angle)
+                z = 0.54 + radius * math.sin(angle)
+                verts.append((x, side * 1.267, z))
+        for i in range(segments):
+            a = i * 2
+            faces.append((a, a + 1, a + 3, a + 2))
+        mesh_part("Wheel_Arch_Trim", verts, faces, trim)
+
+# Front fascia: grille, paired headlamps and amber indicators.
+parts.append(cube("Front_Central_Grille", (5.505, 0, 0.79), (0.055, 0.72, 0.22), grille, 0.025))
+for side in (-1, 1):
+    parts.append(cube("Front_Headlamp", (5.515, side * 0.91, 0.82), (0.075, 0.43, 0.19), headlamp, 0.055))
+    parts.append(cube("Front_Indicator", (5.51, side * 1.13, 0.68), (0.06, 0.12, 0.09), signal, 0.025))
+    parts.append(cube("Rear_Tail_Lamp", (-5.515, side * 0.96, 1.03), (0.07, 0.22, 0.42), tail_lamp, 0.035))
+    parts.append(cube("Rear_Reverse_Lamp", (-5.52, side * 0.96, 0.69), (0.07, 0.20, 0.10), headlamp, 0.02))
+    # Mirror arm and housing on both sides.
+    parts.append(cube("Mirror_Arm", (4.72, side * 1.42, 2.22), (0.42, 0.055, 0.055), metal, 0.02))
+    parts.append(cube("Side_Mirror_Housing", (4.91, side * 1.53, 2.30), (0.24, 0.14, 0.34), mirror_mat, 0.06))
+
+# Roof equipment and subtle front destination panel.
+parts.append(cube("Roof_AC_Pod", (-0.65, 0, 3.24), (1.55, 0.92, 0.20), trim, 0.08))
+parts.append(cube("Destination_Display", (5.39, 0, 2.98), (0.045, 1.08, 0.19), grille, 0.025))
+
 # Join meshes while retaining material slots, then generate a usable starter UV map.
 bpy.ops.object.select_all(action="DESELECT")
 for obj in parts:
