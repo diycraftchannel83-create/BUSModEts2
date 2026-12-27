@@ -2,7 +2,7 @@ package com.winsmediatama.busmodets2
 
 import android.content.Context
 
-/** Exports the actual vt/face UV coordinates in the bundled OBJ as an SVG guide. */
+/** Exports actual OBJ texture coordinates as an SVG UV wireframe guide. */
 internal fun buildUvGuideSvg(context: Context, canvasSize: Int = 1024): String {
     val uvs = mutableListOf<Pair<Float, Float>>()
     val polygons = mutableListOf<Pair<String, List<Int>>>()
@@ -12,7 +12,7 @@ internal fun buildUvGuideSvg(context: Context, canvasSize: Int = 1024): String {
             val line = raw.trim()
             when {
                 line.startsWith("vt ") -> {
-                    val values = line.split(Regex("\\\\s+"))
+                    val values = line.split(Regex("\\s+"))
                     if (values.size >= 3) {
                         val u = values[1].toFloatOrNull()
                         val v = values[2].toFloatOrNull()
@@ -21,7 +21,7 @@ internal fun buildUvGuideSvg(context: Context, canvasSize: Int = 1024): String {
                 }
                 line.startsWith("usemtl ") -> material = line.removePrefix("usemtl ").trim()
                 line.startsWith("f ") -> {
-                    val indices = line.split(Regex("\\\\s+")).drop(1).mapNotNull { token ->
+                    val indices = line.split(Regex("\\s+")).drop(1).mapNotNull { token ->
                         val parts = token.split("/")
                         if (parts.size < 2 || parts[1].isBlank()) null
                         else parts[1].toIntOrNull()?.let { if (it < 0) uvs.size + it else it - 1 }
@@ -33,26 +33,32 @@ internal fun buildUvGuideSvg(context: Context, canvasSize: Int = 1024): String {
     }
     require(polygons.isNotEmpty()) { "OBJ belum memiliki koordinat UV (vt) yang valid." }
     val colors = mapOf("body_paint" to "#2563eb", "glass_dark" to "#0891b2", "rubber" to "#475569")
-    val paths = polygons.joinToString("\\n") { (mat, indices) ->
-        val points = indices.joinToString(" ") { index ->
-            val (u, v) = uvs[index]
-            val x = (u.coerceIn(0f, 1f) * canvasSize).toInt()
-            val y = ((1f - v.coerceIn(0f, 1f)) * canvasSize).toInt()
-            "$" + "x,$" + "y"
+    val grid = buildString {
+        for (i in 0..10) {
+            val p = canvasSize * i / 10
+            append("<path d=\"M $p 0 V $canvasSize M 0 $p H $canvasSize\" stroke=\"#cbd5e1\" stroke-width=\"0.7\"/>")
         }
-        val fill = colors[mat] ?: "#64748b"
-        "<polygon points=\"$" + "points\" fill=\"$" + "fill\" fill-opacity=\"0.10\" stroke=\"$" + "fill\" stroke-width=\"1.2\"/>"
     }
-    val grid = (0..10).joinToString("") { i ->
-        val p = canvasSize * i / 10
-        "<path d=\"M $" + "p 0 V $" + "canvasSize M 0 $" + "p H $" + "canvasSize\" stroke=\"#cbd5e1\" stroke-width=\"0.7\"/>"
+    val faces = buildString {
+        polygons.forEach { (mat, indices) ->
+            val points = indices.joinToString(" ") { index ->
+                val (u, v) = uvs[index]
+                val x = (u.coerceIn(0f, 1f) * canvasSize).toInt()
+                val y = ((1f - v.coerceIn(0f, 1f)) * canvasSize).toInt()
+                "$x,$y"
+            }
+            val color = colors[mat] ?: "#64748b"
+            append("<polygon points=\"$points\" fill=\"$color\" fill-opacity=\"0.10\" stroke=\"$color\" stroke-width=\"1.2\"/>")
+        }
     }
-    return """<?xml version=\"1.0\" encoding=\"UTF-8\"?>
-<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$" + "canvasSize\" height=\"$" + "canvasSize\" viewBox=\"0 0 $" + "canvasSize $" + "canvasSize\">
-<rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/>
-$" + "grid
-$" + "paths
-<text x=\"16\" y=\"28\" font-family=\"Arial\" font-size=\"18\" fill=\"#0f172a\">BUSModEts2 • UV guide from bundled OBJ</text>
-<text x=\"16\" y=\"$" + "{canvasSize - 16}\" font-family=\"Arial\" font-size=\"12\" fill=\"#475569\">$" + "{polygons.size} UV faces • generic blockout template</text>
-</svg>"""
+    return buildString {
+        append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
+        append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$canvasSize\" height=\"$canvasSize\" viewBox=\"0 0 $canvasSize $canvasSize\">")
+        append("<rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/>")
+        append(grid)
+        append(faces)
+        append("<text x=\"16\" y=\"28\" font-family=\"Arial\" font-size=\"18\" fill=\"#0f172a\">BUSModEts2 UV guide • generic blockout</text>")
+        append("<text x=\"16\" y=\"${canvasSize - 16}\" font-family=\"Arial\" font-size=\"12\" fill=\"#475569\">${polygons.size} UV faces</text>")
+        append("</svg>")
+    }
 }
