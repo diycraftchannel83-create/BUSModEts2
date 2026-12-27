@@ -1,18 +1,33 @@
 package com.winsmediatama.busmodets2
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Paint
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -20,6 +35,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.zip.ZipFile
+import kotlin.math.abs
+import kotlin.math.cos
 
 data class ArchiveReport(
     val fileName: String,
@@ -47,6 +64,7 @@ private fun BusModHome(context: Context) {
     var report by remember { mutableStateOf<ArchiveReport?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
+    var editorMode by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
 
     val picker = rememberLauncherForActivityResult(
@@ -68,52 +86,259 @@ private fun BusModHome(context: Context) {
         }
     }
 
-    Scaffold { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item {
-                Text("BUSModEts2", style = MaterialTheme.typography.headlineMedium)
-                Text("3D Bus Livery Studio", style = MaterialTheme.typography.titleMedium)
-                Text("Impor dan audit arsip mod bus ETS2, termasuk pemeriksaan status enkripsi.")
-            }
-            item {
-                Button(
-                    onClick = { picker.launch(arrayOf("*/*")) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !scanning
-                ) { Text(if (scanning) "Memeriksa arsip..." else "Pilih file mod .scs") }
-            }
-            item {
-                Text("Target kompatibilitas", style = MaterialTheme.typography.titleMedium)
-                Text("Jetbus 2/3/5 • Legacy SR2 • Double Decker • Avante • Discovery • Scorpion X • Skyliner • Profil kustom")
-            }
-            error?.let { message ->
-                item { Text("Gagal: $message", color = MaterialTheme.colorScheme.error) }
-            }
-            report?.let { result ->
+    if (editorMode) {
+        LiveryStudio(onOpenInspector = { editorMode = false })
+    } else {
+        Scaffold { padding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 item {
-                    ElevatedCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(result.fileName, style = MaterialTheme.typography.titleMedium)
-                            Text(if (result.isZipReadable) "Indeks arsip berhasil dibaca" else "Arsip tidak dikenali")
-                            Text("Total file: ${result.totalFiles}")
-                            Text("Model keseluruhan: ${result.modelFiles} • Aset di vehicle/bus: ${result.busModelFiles}")
-                            Text("Material: ${result.materialFiles} • Tekstur: ${result.textureFiles}")
-                            Text("Definisi SII/SUI: ${result.definitionFiles}")
-                            Text("Entri terenkripsi: ${result.encryptedFiles}")
-                            Text(result.note, style = MaterialTheme.typography.bodySmall)
+                    Text("BUSModEts2", style = MaterialTheme.typography.headlineMedium)
+                    Text("SCS Mod Inspector", style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(onClick = { editorMode = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Kembali ke Livery Studio")
+                    }
+                    Text("Impor dan audit arsip mod bus ETS2 tanpa membuka atau melewati proteksi mod.")
+                }
+                item {
+                    Button(
+                        onClick = { picker.launch(arrayOf("*/*")) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !scanning
+                    ) { Text(if (scanning) "Memeriksa arsip..." else "Pilih file mod .scs") }
+                }
+                item {
+                    Text("Target kompatibilitas", style = MaterialTheme.typography.titleMedium)
+                    Text("Jetbus 2/3/5 • Legacy SR2 • Double Decker • Avante • Discovery • Scorpion X • Skyliner • Profil kustom")
+                }
+                error?.let { message ->
+                    item { Text("Gagal: $message", color = MaterialTheme.colorScheme.error) }
+                }
+                report?.let { result ->
+                    item {
+                        ElevatedCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(result.fileName, style = MaterialTheme.typography.titleMedium)
+                                Text(if (result.isZipReadable) "Indeks arsip berhasil dibaca" else "Arsip tidak dikenali")
+                                Text("Total file: ${result.totalFiles}")
+                                Text("Model keseluruhan: ${result.modelFiles} • Aset di vehicle/bus: ${result.busModelFiles}")
+                                Text("Material: ${result.materialFiles} • Tekstur: ${result.textureFiles}")
+                                Text("Definisi SII/SUI: ${result.definitionFiles}")
+                                Text("Entri terenkripsi: ${result.encryptedFiles}")
+                                Text(result.note, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
+                    item { Text("Daftar aset (maksimal 250)", style = MaterialTheme.typography.titleMedium) }
+                    items(result.entries) { entry -> Text(entry, style = MaterialTheme.typography.bodySmall) }
                 }
-                item { Text("Daftar aset (maksimal 250)", style = MaterialTheme.typography.titleMedium) }
-                items(result.entries) { entry -> Text(entry, style = MaterialTheme.typography.bodySmall) }
+                item {
+                    Text("Catatan", style = MaterialTheme.typography.titleSmall)
+                    Text("Arsip terenkripsi hanya dapat diindeks. Untuk preview akurat, impor GLB hasil ekspor resmi pembuat mod atau model yang memang Anda berhak gunakan.")
+                }
             }
-            item {
-                Text("Tahap berikutnya", style = MaterialTheme.typography.titleSmall)
-                Text("Untuk pratinjau 3D, aset model yang dapat diakses harus dikonversi ke GLB/glTF dengan material dan UV tetap terhubung. Aplikasi tidak membuka proteksi atau enkripsi mod.")
+        }
+    }
+}
+
+@Composable
+private fun LiveryStudio(onOpenInspector: () -> Unit) {
+    val palette = listOf(
+        Color(0xFF0D47A1), Color(0xFFE53935), Color(0xFFFFC107),
+        Color(0xFF00897B), Color(0xFFEEEEEE), Color(0xFF212121),
+        Color(0xFF7B1FA2), Color(0xFFFF6D00)
+    )
+    var bodyColor by remember { mutableStateOf(palette[0]) }
+    var accentColor by remember { mutableStateOf(palette[2]) }
+    var viewMode by remember { mutableStateOf("Realistis") }
+    var yaw by remember { mutableFloatStateOf(-12f) }
+    var liveryName by remember { mutableStateOf("WINS EXPRESS") }
+    var stripeEnabled by remember { mutableStateOf(true) }
+
+    Scaffold { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("BUSModEts2", style = MaterialTheme.typography.headlineSmall)
+                    Text("3D Bus Livery Studio • Jetbus-style coach", style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick = onOpenInspector) { Text("SCS Inspector") }
             }
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                listOf("Realistis", "CAD").forEachIndexed { index, mode ->
+                    SegmentedButton(
+                        selected = viewMode == mode,
+                        onClick = { viewMode = mode },
+                        shape = SegmentedButtonDefaults.itemShape(index, 2)
+                    ) { Text(mode) }
+                }
+            }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Pratinjau bus", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.weight(1f))
+                        Text("Geser untuk putar", style = MaterialTheme.typography.labelSmall)
+                    }
+                    BusPreview(
+                        bodyColor = bodyColor,
+                        accentColor = accentColor,
+                        cadMode = viewMode == "CAD",
+                        stripeEnabled = stripeEnabled,
+                        rotation = yaw,
+                        onRotate = { yaw = (yaw + it * 0.65f).coerceIn(-68f, 68f) }
+                    )
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Sudut: ${yaw.toInt()}°", style = MaterialTheme.typography.labelSmall)
+                        Text(if (viewMode == "CAD") "Mode teknis • garis panel" else "Mode material • bayangan", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            Text("Warna bodi", style = MaterialTheme.typography.titleSmall)
+            ColorPalette(palette, bodyColor) { bodyColor = it }
+            Text("Warna aksen", style = MaterialTheme.typography.titleSmall)
+            ColorPalette(palette, accentColor) { accentColor = it }
+            OutlinedTextField(
+                value = liveryName,
+                onValueChange = { liveryName = it.take(24) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Tulisan livery") },
+                singleLine = true
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = stripeEnabled, onCheckedChange = { stripeEnabled = it })
+                Text("Tampilkan striping samping")
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { yaw = 0f; bodyColor = palette[0]; accentColor = palette[2] }) {
+                    Text("Reset")
+                }
+            }
+            Text(
+                "Editor ini adalah tahap awal: preview prosedural interaktif. Model Jetbus yang akurat, UV asli, dan ekspor skin SCS memerlukan GLB/UV serta struktur skin resmi dari mod target.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun ColorPalette(colors: List<Color>, selected: Color, onSelect: (Color) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+        colors.forEach { color ->
+            Surface(
+                onClick = { onSelect(color) },
+                shape = RoundedCornerShape(50),
+                color = color,
+                modifier = Modifier.size(32.dp),
+                border = if (selected == color) androidx.compose.foundation.BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+                else androidx.compose.foundation.BorderStroke(1.dp, Color.Gray)
+            ) {}
+        }
+    }
+}
+
+@Composable
+private fun BusPreview(
+    bodyColor: Color,
+    accentColor: Color,
+    cadMode: Boolean,
+    stripeEnabled: Boolean,
+    rotation: Float,
+    onRotate: (Float) -> Unit
+) {
+    Canvas(
+        Modifier.fillMaxWidth().height(220.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (cadMode) Color(0xFFF5F7FA) else Color(0xFF17212B))
+            .pointerInput(Unit) {
+                detectDragGestures { change, drag ->
+                    change.consume()
+                    onRotate(drag.x)
+                }
+            }
+    ) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        if (cadMode) {
+            val step = 24.dp.toPx()
+            var gx = 0f
+            while (gx < size.width) {
+                drawLine(Color(0xFFDCE3EA), androidx.compose.ui.geometry.Offset(gx, 0f), androidx.compose.ui.geometry.Offset(gx, size.height), 1f)
+                gx += step
+            }
+            var gy = 0f
+            while (gy < size.height) {
+                drawLine(Color(0xFFDCE3EA), androidx.compose.ui.geometry.Offset(0f, gy), androidx.compose.ui.geometry.Offset(size.width, gy), 1f)
+                gy += step
+            }
+        }
+        val perspective = abs(cos(Math.toRadians(rotation.toDouble()))).toFloat().coerceAtLeast(0.34f)
+        drawContext.transform.scale(perspective, 1f, androidx.compose.ui.geometry.Offset(cx, cy))
+        val left = size.width * 0.10f
+        val top = size.height * 0.22f
+        val width = size.width * 0.78f
+        val height = size.height * 0.48f
+        val outline = if (cadMode) Color(0xFF243746) else Color(0xFF070B10)
+        val body = Path().apply {
+            moveTo(left, top + height * 0.18f)
+            quadraticTo(left + width * 0.02f, top, left + width * 0.12f, top)
+            lineTo(left + width * 0.86f, top)
+            quadraticTo(left + width, top + height * 0.02f, left + width, top + height * 0.20f)
+            lineTo(left + width, top + height * 0.88f)
+            lineTo(left + width * 0.96f, top + height)
+            lineTo(left + width * 0.05f, top + height)
+            quadraticTo(left, top + height, left, top + height * 0.88f)
+            close()
+        }
+        drawPath(
+            body,
+            brush = if (cadMode) Brush.linearGradient(listOf(Color.White, Color(0xFFE5EDF3)))
+            else Brush.linearGradient(listOf(bodyColor.copy(alpha = 0.72f), bodyColor, bodyColor.copy(alpha = 0.88f)), topLeft = androidx.compose.ui.geometry.Offset(left, top), end = androidx.compose.ui.geometry.Offset(left + width, top + height))
+        )
+        drawPath(body, outline, style = Stroke(if (cadMode) 2.2f else 1.5f))
+        val windowTop = top + height * 0.12f
+        val windowHeight = height * 0.36f
+        val windowCount = 8
+        for (i in 0 until windowCount) {
+            val wx = left + width * (0.045f + i * 0.108f)
+            val ww = width * 0.095f
+            drawRoundRect(
+                color = if (cadMode) Color(0xFFB9D1E0) else Color(0xFF142B3C),
+                topLeft = androidx.compose.ui.geometry.Offset(wx, windowTop),
+                size = androidx.compose.ui.geometry.Size(ww, windowHeight),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(5f)
+            )
+            if (!cadMode) {
+                drawLine(Color.White.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(wx + 4f, windowTop + 5f), androidx.compose.ui.geometry.Offset(wx + ww * 0.7f, windowTop + 5f), 2f)
+            }
+            if (cadMode) drawRoundRect(Color(0xFF607D8B), androidx.compose.ui.geometry.Offset(wx, windowTop), androidx.compose.ui.geometry.Size(ww, windowHeight), androidx.compose.ui.geometry.CornerRadius(5f), style = Stroke(1f))
+        }
+        if (stripeEnabled) {
+            val stripe = Path().apply {
+                moveTo(left, top + height * 0.60f)
+                lineTo(left + width, top + height * 0.51f)
+                lineTo(left + width, top + height * 0.68f)
+                lineTo(left, top + height * 0.78f)
+                close()
+            }
+            drawPath(stripe, if (cadMode) Color(0xFF78909C) else accentColor)
+        }
+        drawLine(outline, androidx.compose.ui.geometry.Offset(left, top + height * 0.84f), androidx.compose.ui.geometry.Offset(left + width, top + height * 0.84f), 2f)
+        val wheelY = top + height * 0.91f
+        for (wheelX in listOf(left + width * 0.20f, left + width * 0.78f, left + width * 0.90f)) {
+            drawCircle(Color(0xFF111820), height * 0.105f, androidx.compose.ui.geometry.Offset(wheelX, wheelY))
+            drawCircle(if (cadMode) Color(0xFF90A4AE) else Color(0xFFB0BEC5), height * 0.052f, androidx.compose.ui.geometry.Offset(wheelX, wheelY))
+            drawCircle(outline, height * 0.018f, androidx.compose.ui.geometry.Offset(wheelX, wheelY))
+        }
+        drawRoundRect(accentColor, androidx.compose.ui.geometry.Offset(left + width * 0.91f, top + height * 0.69f), androidx.compose.ui.geometry.Size(width * 0.07f, height * 0.08f), androidx.compose.ui.geometry.CornerRadius(4f))
+        if (cadMode) {
+            drawLine(Color(0xFF607D8B), androidx.compose.ui.geometry.Offset(left, top - 8f), androidx.compose.ui.geometry.Offset(left + width, top - 8f), 1f)
         }
     }
 }
@@ -125,58 +350,33 @@ private fun inspectScs(context: Context, uri: Uri): ArchiveReport {
             requireNotNull(input) { "File tidak dapat dibuka." }
             temp.outputStream().use { output -> input.copyTo(output) }
         }
-
         val names = mutableListOf<String>()
         var total = 0
         ZipFile(temp).use { zip ->
             val entries = zip.entries()
             while (entries.hasMoreElements()) {
                 val entry = entries.nextElement()
-                if (!entry.isDirectory) {
-                    total++
-                    names += entry.name
-                }
+                if (!entry.isDirectory) { total++; names += entry.name }
             }
         }
-
         val encrypted = countEncryptedEntries(temp)
-        val model = names.count {
-            it.endsWith(".pmd", true) || it.endsWith(".pmg", true) ||
-                it.endsWith(".pma", true) || it.endsWith(".pmc", true)
-        }
-        val busModels = names.count {
-            it.startsWith("vehicle/bus/", true) &&
-                (it.endsWith(".pmd", true) || it.endsWith(".pmg", true))
-        }
+        val model = names.count { it.endsWith(".pmd", true) || it.endsWith(".pmg", true) || it.endsWith(".pma", true) || it.endsWith(".pmc", true) }
+        val busModels = names.count { it.startsWith("vehicle/bus/", true) && (it.endsWith(".pmd", true) || it.endsWith(".pmg", true)) }
         val material = names.count { it.endsWith(".mat", true) || it.endsWith(".tobj", true) }
-        val texture = names.count {
-            it.endsWith(".dds", true) || it.endsWith(".tga", true) ||
-                it.endsWith(".png", true) || it.endsWith(".jpg", true)
-        }
+        val texture = names.count { it.endsWith(".dds", true) || it.endsWith(".tga", true) || it.endsWith(".png", true) || it.endsWith(".jpg", true) }
         val definitions = names.count { it.endsWith(".sii", true) || it.endsWith(".sui", true) }
-
         val note = when {
             encrypted < 0 -> "Nama file berhasil dibaca, tetapi status enkripsi tidak dapat dipastikan dari direktori ZIP."
             encrypted > 0 -> "Sebagian/seluruh isi file ditandai terenkripsi. Aplikasi hanya menampilkan indeks; gunakan aset sumber yang tidak terenkripsi atau jalur ekspor resmi dari pembuat mod."
             else -> "Arsip tidak menandai file sebagai terenkripsi. Pembacaan isi dan konversi model tetap memerlukan pemeriksaan format SCS."
         }
-
         return ArchiveReport(
             fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "bus-mod.scs",
-            entries = names.take(250),
-            totalFiles = total,
-            modelFiles = model,
-            busModelFiles = busModels,
-            materialFiles = material,
-            textureFiles = texture,
-            definitionFiles = definitions,
-            encryptedFiles = encrypted,
-            isZipReadable = true,
-            note = note
+            entries = names.take(250), totalFiles = total, modelFiles = model, busModelFiles = busModels,
+            materialFiles = material, textureFiles = texture, definitionFiles = definitions,
+            encryptedFiles = encrypted, isZipReadable = true, note = note
         )
-    } finally {
-        temp.delete()
-    }
+    } finally { temp.delete() }
 }
 
 private fun countEncryptedEntries(file: File): Int {
@@ -185,28 +385,19 @@ private fun countEncryptedEntries(file: File): Int {
         val tail = ByteArray(tailLength)
         raf.seek(raf.length() - tailLength)
         raf.readFully(tail)
-
         var eocd = -1
-        for (i in tail.size - 22 downTo 0) {
-            if (u32(tail, i) == 0x06054b50L) {
-                eocd = i
-                break
-            }
-        }
+        for (i in tail.size - 22 downTo 0) { if (u32(tail, i) == 0x06054b50L) { eocd = i; break } }
         if (eocd < 0) return -1
-
         val totalEntries = u16(tail, eocd + 10)
         val centralOffset = u32(tail, eocd + 16)
         if (totalEntries == 0xffff || centralOffset == 0xffffffffL) return -1
-
         raf.seek(centralOffset)
         var encrypted = 0
         repeat(totalEntries) {
             val header = ByteArray(46)
             raf.readFully(header)
             if (u32(header, 0) != 0x02014b50L) return -1
-            val flags = u16(header, 8)
-            if ((flags and 1) != 0) encrypted++
+            if ((u16(header, 8) and 1) != 0) encrypted++
             val nameLength = u16(header, 28)
             val extraLength = u16(header, 30)
             val commentLength = u16(header, 32)
@@ -217,11 +408,8 @@ private fun countEncryptedEntries(file: File): Int {
 }
 
 private fun u16(data: ByteArray, offset: Int): Int =
-    (data[offset].toInt() and 0xff) or
-        ((data[offset + 1].toInt() and 0xff) shl 8)
+    (data[offset].toInt() and 0xff) or ((data[offset + 1].toInt() and 0xff) shl 8)
 
 private fun u32(data: ByteArray, offset: Int): Long =
-    (data[offset].toLong() and 0xff) or
-        ((data[offset + 1].toLong() and 0xff) shl 8) or
-        ((data[offset + 2].toLong() and 0xff) shl 16) or
-        ((data[offset + 3].toLong() and 0xff) shl 24)
+    (data[offset].toLong() and 0xff) or ((data[offset + 1].toLong() and 0xff) shl 8) or
+        ((data[offset + 2].toLong() and 0xff) shl 16) or ((data[offset + 3].toLong() and 0xff) shl 24)

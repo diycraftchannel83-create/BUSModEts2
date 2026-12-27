@@ -1,13 +1,91 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "defaultProfile": "jetbus-style-generic-coach",
   "profiles": [
-    { "id": "generic", "name": "Generic ETS2 Bus", "family": "generic", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Create a profile from the authorized bus mod's material and UV layout." },
-    { "id": "jetbus-3", "name": "Jetbus 3 HDD/SHD/UHD", "family": "jetbus", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Variants may use different UVs and texture paths." },
-    { "id": "jetbus-5-triple-axle-mizta-doel", "name": "Jetbus 5 Triple Axle Mizta Doel (BASE)", "family": "jetbus-5", "status": "archive-indexed-assets-encrypted", "modelGlb": null, "uvTemplate": null, "sourceArchive": "BUS_Jetbus 5 Triple Axle Mizta Doel (BASE).scs", "archiveStats": { "fileEntries": 889, "encryptedEntries": 889, "pmd": 122, "pmg": 122, "pma": 93, "pmc": 30, "mat": 153, "tobj": 183, "dds": 148, "sii": 36 }, "notes": "Central-directory inventory only. Main bus-related assets appear across vehicle/truck/project and vehicle/bus/upgrade. File payloads are encrypted, so geometry, materials, UVs, and texture content have not been inspected. Requires an authorized unencrypted source/export from the mod creator before GLB conversion." },
-    { "id": "legacy-sr2", "name": "Laksana Legacy SR2", "family": "legacy", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Treat XHD and double-decker variants as separate profiles until verified." },
-    { "id": "avante", "name": "Avante", "family": "avante", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Requires a source-specific UV/material profile." },
-    { "id": "discovery", "name": "Discovery", "family": "discovery", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Requires a source-specific UV/material profile." },
-    { "id": "scorpion-x", "name": "Scorpion X", "family": "scorpion", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Requires a source-specific UV/material profile." },
-    { "id": "skyliner", "name": "Skyliner", "family": "skyliner", "status": "profile-required", "modelGlb": null, "uvTemplate": null, "notes": "Requires a source-specific UV/material profile." }
+    {
+      "id": "jetbus-style-generic-coach",
+      "name": "Jetbus-style Generic Coach (Original Template)",
+      "family": "jetbus",
+      "status": "template-available",
+      "modelGlb": "build/jetbus_style_template/jetbus_style_coach_template.glb",
+      "uvTemplate": "build/jetbus_style_template/jetbus_style_coach_uv.png",
+      "assetLicense": "Original generated blockout; verify Blender script output and refine before production use.",
+      "capabilities": ["concept-preview", "starter-uv", "custom-livery-colors"],
+      "notes": "Generic three-axle Indonesian coach silhouette. Not an official Jetbus model and not a verified ETS2 mod UV."
+    },
+    {
+      "id": "generic",
+      "name": "Generic ETS2 Bus",
+      "family": "generic",
+      "status": "profile-required",
+      "modelGlb": null,
+      "uvTemplate": null,
+      "notes": "Create a profile from an authorized bus mod's material and UV layout."
+    },
+    {
+      "id": "jetbus-3",
+      "name": "Jetbus 3 HDD/SHD/UHD",
+      "family": "jetbus",
+      "status": "profile-required",
+      "modelGlb": null,
+      "uvTemplate": null,
+      "notes": "Variants may use different UVs and texture paths."
+    },
+    {
+      "id": "jetbus-5-triple-axle-mizta-doel",
+      "name": "Jetbus 5 Triple Axle Mizta Doel (BASE)",
+      "family": "jetbus-5",
+      "status": "archive-indexed-assets-encrypted",
+      "modelGlb": null,
+      "uvTemplate": null,
+      "sourceArchive": "BUS_Jetbus 5 Triple Axle Mizta Doel (BASE).scs",
+      "archiveStats": {"fileEntries": 889, "encryptedEntries": 889, "pmd": 122, "pmg": 122, "pma": 93, "pmc": 30, "mat": 153, "tobj": 183, "dds": 148, "sii": 36},
+      "notes": "Index only. Payloads are encrypted, so the model and UV cannot be inspected. Use an authorized unencrypted source or official export."
+    },
+    {
+      "id": "legacy-sr2",
+      "name": "Laksana Legacy SR2",
+      "family": "legacy",
+      "status": "profile-required",
+      "modelGlb": null,
+      "uvTemplate": null,
+      "notes": "Treat XHD and double-decker variants as separate profiles until verified."
+    },
+    {
+      "id": "avante",
+      "name": "Avante",
+      "family": "avante",
+      "status": "profile-required",
+      "modelGlb": null,
+      "uvTemplate": null,
+      "notes": "Requires a source-specific UV/material profile."
+    },
+    {
+      "id": "discovery",
+      "name": "Discovery",
+      "family": "discovery",
+      "status": "profile-required",
+      "modelGlb": null,
+      "uvTemplate": null,
+      "notes": "Requires a source-specific UV/material profile."
+    },
+    {
+      "id": "scorpion-x",
+      "name": "Scorpion X",
+      "family": "scorpion",
+      "status": "profile-required",
+      "modelGlb": null,
+      "uvTemplate": null,
+      "notes": "Requires a source-specific UV/material profile."
+    },
+    {
+      "id": "skyliner",
+      "name": "Skyliner",
+      "family": "skyliner",
+      "status": "profile-required",
+      "modelGlb": null,
+      "uvTemplate": null,
+      "notes": "Requires a source-specific UV/material profile."
+    }
   ]
 }

@@ -1,28 +1,33 @@
 # BUSModEts2 — 3D Bus Livery Studio
 
-Android-first livery editor for Euro Truck Simulator 2 bus mods.
+Android-first livery concept editor with a desktop Blender asset-preparation companion for Euro Truck Simulator 2 bus mods.
 
-## Current foundation
-- Native Android app using Kotlin and Jetpack Compose.
-- Import .scs archives with Android Storage Access Framework.
-- Inspect archive entries and classify SCS model, material, texture, and definition files.
-- Multi-bus compatibility profile architecture.
-- Staged pipeline: archive inspection, model conversion/GLB preview, UV editing, texture encoding, and SCS packaging.
+## Implemented foundation
+- Kotlin + Jetpack Compose Android app.
+- Interactive Jetbus-style coach preview with drag-to-rotate perspective, body/accent palettes, striping toggle, and two presentation modes: Realistis and CAD.
+- SCS archive index inspector with model/material/texture/definition counts and ZIP encryption-flag detection.
+- Original Blender-generated generic three-axle coach blockout plus starter UV layout script.
+- JSON compatibility profile catalog.
 
-## Important format notes
-ETS2 uses SCS-specific assets such as .pmd, .pmg, .pma, .mat, .tobj, .dds, and .sii. An archive being readable does not mean its model can be rendered directly by Android. Protected or encrypted assets are not bypassed. Use assets you are authorized to modify.
+## Desktop companion
+See [Desktop asset pipeline](docs/DESKTOP_PIPELINE.md). Requires Blender 3.6+ to generate the original generic coach GLB and UV guide.
 
-## Build
-Open this repository in Android Studio with JDK 17, allow Gradle sync, then run the app configuration on Android 8.0+.
+## Important limitations
+- The Android preview is currently a procedural concept preview, not yet a Filament/GLB renderer.
+- The Blender template is an original generic blockout, not an official Jetbus mesh. Its Smart UV layout is only a starter guide.
+- GLB import/rendering, layer-based texture painting, DDS encoding, exact mod-specific UV mapping, and SCS package export remain future milestones.
+- Protected or encrypted assets are not bypassed. Use assets you are authorized to modify.
 
-## Planned milestones
-1. Android foundation and SCS archive inspector.
-2. Model conversion/import pipeline (desktop SCS Blender Tools to glTF/GLB).
-3. Filament 3D viewer and multi-view bus preview.
-4. 2D texture/UV editor with layers and undo/redo.
-5. DDS export with format/dimension validation.
-6. Per-mod skin profile and SCS package export.
-7. Validation in the target ETS2 version.
+## Build Android
+Open in Android Studio with JDK 17, sync Gradle, then run the app on Android 8.0+.
 
-## Initial reference families
-Jetbus 2/3 (HDD/SHD/UHD), Legacy SR2 (including XHD/double decker), Avante, Discovery, Scorpion X, Skyliner, and other buses through user-defined profiles. These are compatibility targets, not bundled copyrighted models.
+## Roadmap
+1. Android concept editor + archive inspector.
+2. Desktop Blender template and authorized GLB/UV pipeline.
+3. Filament GLB renderer on Android.
+4. 2D UV/layer editor, drawing tools, undo/redo.
+5. DDS export and mod-specific skin profile.
+6. SCS packaging and validation in the target ETS2 version.
+
+## Compatibility targets
+Jetbus 2/3/5 (including variants), Legacy SR2, double decker, Avante, Discovery, Scorpion X, Skyliner, and custom profiles. These are compatibility targets, not bundled copyrighted models.
