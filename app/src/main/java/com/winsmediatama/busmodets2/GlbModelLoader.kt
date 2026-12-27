@@ -125,6 +125,9 @@ object GlbModelLoader {
         val vertices = mutableListOf<GlbVertex>()
         val triangles = mutableListOf<GlbTriangle>()
         val primitiveInfos = mutableListOf<GlbPrimitiveInfo>()
+        // Several primitives may share POSITION/UV accessors (as in Blender's
+        // material-split exports). Decode and append those vertices only once.
+        val vertexAccessorCache = mutableMapOf<Pair<Int, Int>, Pair<Int, Int>>()
 
         for (meshIndex in 0 until meshes.length()) {
             val mesh = meshes.getJSONObject(meshIndex)
@@ -143,20 +146,33 @@ object GlbModelLoader {
                 val attributes = primitive.optJSONObject("attributes") ?: continue
                 val positionAccessor = attributes.optInt("POSITION", -1)
                 require(positionAccessor in 0 until accessors.length()) { "Accessor POSITION tidak valid pada $meshName." }
-                val positions = readFloatAccessor(positionAccessor, 3, accessors, views, binary!!)
                 val uvAccessor = attributes.optInt("TEXCOORD_0", -1)
-                val uvs = if (uvAccessor >= 0) {
-                    readFloatAccessor(uvAccessor, 2, accessors, views, binary)
-                } else null
-                if (uvs == null) warnings += "$meshName tidak memiliki TEXCOORD_0; livery UV tidak tersedia untuk primitive ini."
-                require(positions.size / 3 <= MAX_VERTICES - vertices.size) { "Model melebihi batas $MAX_VERTICES vertex." }
-                val baseVertex = vertices.size
-                val count = positions.size / 3
-                repeat(count) { i ->
-                    vertices += GlbVertex(
-                        positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2],
-                        uvs?.getOrNull(i * 2), uvs?.getOrNull(i * 2 + 1)
-                    )
+                val cacheKey = positionAccessor to uvAccessor
+                val cachedVertices = vertexAccessorCache[cacheKey]
+                val baseVertex: Int
+                val count: Int
+                val uvsPresent: Boolean
+                if (cachedVertices != null) {
+                    baseVertex = cachedVertices.first
+                    count = cachedVertices.second
+                    uvsPresent = uvAccessor >= 0
+                } else {
+                    val positions = readFloatAccessor(positionAccessor, 3, accessors, views, binary!!)
+                    val uvs = if (uvAccessor >= 0) {
+                        readFloatAccessor(uvAccessor, 2, accessors, views, binary)
+                    } else null
+                    if (uvs == null) warnings += "$meshName tidak memiliki TEXCOORD_0; livery UV tidak tersedia untuk primitive ini."
+                    require(positions.size / 3 <= MAX_VERTICES - vertices.size) { "Model melebihi batas $MAX_VERTICES vertex." }
+                    baseVertex = vertices.size
+                    count = positions.size / 3
+                    repeat(count) { i ->
+                        vertices += GlbVertex(
+                            positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2],
+                            uvs?.getOrNull(i * 2), uvs?.getOrNull(i * 2 + 1)
+                        )
+                    }
+                    vertexAccessorCache[cacheKey] = baseVertex to count
+                    uvsPresent = uvs != null
                 }
                 val localIndices = if (primitive.has("indices")) {
                     readIndexAccessor(primitive.getInt("indices"), accessors, views, binary)
@@ -178,7 +194,7 @@ object GlbModelLoader {
                     materials.getOrNull(safeMaterial)?.name ?: "Default",
                     count,
                     localIndices.size / 3,
-                    uvs != null
+                    uvsPresent
                 )
             }
         }

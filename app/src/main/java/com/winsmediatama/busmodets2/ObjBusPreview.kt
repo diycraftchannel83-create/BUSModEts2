@@ -254,28 +254,37 @@ internal fun GlbBusPreview(
                 gy += step
             }
         }
+
+        // glTF uses a right-handed coordinate system with +Y up by convention,
+        // but this project's coach template is authored with +Z up. Keep the
+        // imported source axes intact and project Z as vertical here.
         val minX = model.vertices.minOf { it.x }; val maxX = model.vertices.maxOf { it.x }
         val minY = model.vertices.minOf { it.y }; val maxY = model.vertices.maxOf { it.y }
         val minZ = model.vertices.minOf { it.z }; val maxZ = model.vertices.maxOf { it.z }
-        val cx = (minX + maxX) / 2f; val cy = (minY + maxY) / 2f; val cz = (minZ + maxZ) / 2f
-        val yaw = Math.toRadians((rotation + 90f).toDouble()).toFloat()
-        val projected = model.vertices.map { v ->
-            val x = v.x - cx; val y = v.y - cy; val z = v.z - cz
-            val rx = x * cos(yaw) - z * sin(yaw)
-            val rz = x * sin(yaw) + z * cos(yaw)
-            Triple(rx, y, rz)
+        val cx = (minX + maxX) / 2f
+        val cy = (minY + maxY) / 2f
+        val cz = (minZ + maxZ) / 2f
+        val yaw = Math.toRadians(rotation.toDouble()).toFloat()
+        val projected = model.vertices.map { vertex ->
+            val x = vertex.x - cx
+            val y = vertex.y - cy
+            val z = vertex.z - cz
+            val screenX = x * cos(yaw) - y * sin(yaw)
+            val depth = x * sin(yaw) + y * cos(yaw)
+            Triple(screenX, z, depth)
         }
-        val span = maxOf(maxX - minX, maxY - minY, maxZ - minZ).coerceAtLeast(0.001f)
-        val scale = minOf(size.width * 0.78f / span, size.height * 0.72f / span)
+        val horizontalSpan = maxOf(maxX - minX, maxY - minY).coerceAtLeast(0.001f)
+        val verticalSpan = (maxZ - minZ).coerceAtLeast(0.001f)
+        val scale = minOf(size.width * 0.82f / horizontalSpan, size.height * 0.76f / verticalSpan)
         val centerX = size.width * 0.5f
         val centerY = size.height * 0.58f
-        val ordered = model.triangles.sortedBy { tri ->
+
+        model.triangles.sortedBy { tri ->
             (projected[tri.a].third + projected[tri.b].third + projected[tri.c].third) / 3f
-        }
-        ordered.forEach { tri ->
+        }.forEach { tri ->
             val points = listOf(tri.a, tri.b, tri.c).map { index ->
-                val p = projected[index]
-                androidx.compose.ui.geometry.Offset(centerX + p.first * scale, centerY - p.second * scale)
+                val point = projected[index]
+                androidx.compose.ui.geometry.Offset(centerX + point.first * scale, centerY - point.second * scale)
             }
             val outline = Path().apply {
                 moveTo(points[0].x, points[0].y)
@@ -283,19 +292,31 @@ internal fun GlbBusPreview(
                 lineTo(points[2].x, points[2].y)
                 close()
             }
-            val fill = if (cadMode) Color(0xFFE5EDF3) else bodyColor
+            val material = model.materials.getOrNull(tri.materialIndex)
+            val factor = material?.baseColor
+            val materialColor = when {
+                cadMode -> Color(0xFFE5EDF3)
+                tri.materialIndex == 0 -> bodyColor
+                factor != null && factor.size >= 3 -> Color(
+                    red = factor[0].coerceIn(0f, 1f),
+                    green = factor[1].coerceIn(0f, 1f),
+                    blue = factor[2].coerceIn(0f, 1f),
+                    alpha = (factor.getOrNull(3) ?: 1f).coerceIn(0f, 1f)
+                )
+                else -> bodyColor
+            }
             val uvReady = textureBitmap != null &&
                 listOf(tri.a, tri.b, tri.c).all { model.vertices[it].u != null && model.vertices[it].v != null }
             if (uvReady) {
-                drawPath(outline, fill)
+                drawPath(outline, materialColor)
                 drawIntoCanvas { composeCanvas ->
                     val bitmap = textureBitmap!!
                     val selected = listOf(tri.a, tri.b, tri.c).map { model.vertices[it] }
                     val src = FloatArray(6)
                     val dst = FloatArray(6)
                     selected.forEachIndexed { index, vertex ->
-                        src[index * 2] = vertex.u!! * bitmap.width
-                        src[index * 2 + 1] = (1f - vertex.v!!) * bitmap.height
+                        src[index * 2] = vertex.u!!.coerceIn(0f, 1f) * bitmap.width
+                        src[index * 2 + 1] = (1f - vertex.v!!.coerceIn(0f, 1f)) * bitmap.height
                         dst[index * 2] = points[index].x
                         dst[index * 2 + 1] = points[index].y
                     }
@@ -316,7 +337,9 @@ internal fun GlbBusPreview(
                         composeCanvas.nativeCanvas.restore()
                     }
                 }
-            } else drawPath(outline, fill)
+            } else {
+                drawPath(outline, materialColor)
+            }
             drawPath(outline, if (cadMode) Color(0xFF526777) else Color.Black.copy(alpha = 0.30f), style = Stroke(0.55f))
         }
     }
