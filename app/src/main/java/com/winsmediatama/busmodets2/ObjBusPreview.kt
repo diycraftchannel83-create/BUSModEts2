@@ -1,6 +1,10 @@
 package com.winsmediatama.busmodets2
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path as AndroidPath
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -14,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -21,11 +26,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private data class ObjPoint(val x: Float, val y: Float, val z: Float)
-private data class ObjFace(val points: List<Int>, val material: String)
-private data class ObjMesh(val vertices: List<ObjPoint>, val faces: List<ObjFace>)
+private data class ObjFace(val points: List<Int>, val uvPoints: List<Int>, val material: String)
+private data class ObjMesh(
+    val vertices: List<ObjPoint>,
+    val uvs: List<Pair<Float, Float>>,
+    val faces: List<ObjFace>
+)
 
 private fun loadCoachObj(context: Context): ObjMesh {
     val vertices = mutableListOf<ObjPoint>()
+    val uvs = mutableListOf<Pair<Float, Float>>()
     val faces = mutableListOf<ObjFace>()
     var material = "body_paint"
     context.assets.open("jetbus_coach_blockout.obj").bufferedReader().useLines { lines ->
@@ -34,20 +44,43 @@ private fun loadCoachObj(context: Context): ObjMesh {
             when {
                 line.startsWith("v ") -> {
                     val p = line.split(Regex("\\s+"))
-                    if (p.size >= 4) vertices += ObjPoint(p[1].toFloat(), p[2].toFloat(), p[3].toFloat())
+                    if (p.size >= 4) {
+                        val x = p[1].toFloatOrNull()
+                        val y = p[2].toFloatOrNull()
+                        val z = p[3].toFloatOrNull()
+                        if (x != null && y != null && z != null) vertices += ObjPoint(x, y, z)
+                    }
+                }
+                line.startsWith("vt ") -> {
+                    val p = line.split(Regex("\\s+"))
+                    if (p.size >= 3) {
+                        val u = p[1].toFloatOrNull()
+                        val v = p[2].toFloatOrNull()
+                        if (u != null && v != null) uvs += u to v
+                    }
                 }
                 line.startsWith("usemtl ") -> material = line.removePrefix("usemtl ").trim()
                 line.startsWith("f ") -> {
-                    val indices = line.split(Regex("\\s+")).drop(1).mapNotNull { token ->
-                        token.substringBefore('/').toIntOrNull()?.let { if (it < 0) vertices.size + it else it - 1 }
+                    val vertexIndices = mutableListOf<Int>()
+                    val uvIndices = mutableListOf<Int>()
+                    line.split(Regex("\\s+")).drop(1).forEach { token ->
+                        val parts = token.split("/")
+                        val rawVertex = parts.getOrNull(0)?.toIntOrNull()
+                        val vertexIndex = rawVertex?.let { if (it < 0) vertices.size + it else it - 1 } ?: -1
+                        val rawUv = parts.getOrNull(1)?.toIntOrNull()
+                        val uvIndex = rawUv?.let { if (it < 0) uvs.size + it else it - 1 } ?: -1
+                        vertexIndices += vertexIndex
+                        uvIndices += uvIndex
                     }
-                    if (indices.size >= 3 && indices.all { it in vertices.indices }) faces += ObjFace(indices, material)
+                    if (vertexIndices.size >= 3 && vertexIndices.all { it in vertices.indices }) {
+                        faces += ObjFace(vertexIndices, uvIndices, material)
+                    }
                 }
             }
         }
     }
     require(vertices.isNotEmpty() && faces.isNotEmpty()) { "Mesh OBJ kosong atau format tidak didukung." }
-    return ObjMesh(vertices, faces)
+    return ObjMesh(vertices, uvs, faces)
 }
 
 @Composable
@@ -57,6 +90,7 @@ internal fun ObjBusPreview(
     cadMode: Boolean,
     stripeEnabled: Boolean,
     rotation: Float,
+    textureBitmap: Bitmap?,
     onRotate: (Float) -> Unit
 ) {
     val context = LocalContext.current
@@ -108,25 +142,70 @@ internal fun ObjBusPreview(
             face to face.points.map { projected[it] }.averageOf { it.third }
         }.sortedBy { it.second }
         ordered.forEach { (face, _) ->
-            val path = Path()
-            face.points.forEachIndexed { index, vertexIndex ->
+            val screenPoints = face.points.map { vertexIndex ->
                 val p = projected[vertexIndex]
                 val perspective = 1f / (1f + p.third * 0.018f).coerceAtLeast(0.35f)
-                val px = centerX + p.first * scale * perspective
-                val py = centerY - p.second * scale * perspective
-                if (index == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                androidx.compose.ui.geometry.Offset(
+                    centerX + p.first * scale * perspective,
+                    centerY - p.second * scale * perspective
+                )
             }
-            path.close()
+            val outline = Path().apply {
+                screenPoints.forEachIndexed { index, point ->
+                    if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+                }
+                close()
+            }
             val fill = when (face.material) {
                 "glass_dark" -> Color(0xFF102B3D)
                 "rubber" -> Color(0xFF171B20)
                 else -> bodyColor
             }
-            drawPath(path, fill)
-            drawPath(path, if (cadMode) Color(0xFF526777) else Color.Black.copy(alpha = 0.36f),
-                style = Stroke(width = if (cadMode) 1.1f else 0.55f))
+            val canTexture = textureBitmap != null &&
+                face.material == "body_paint" &&
+                face.uvPoints.size == face.points.size &&
+                face.uvPoints.all { it in mesh.uvs.indices }
+            if (canTexture) {
+                drawIntoCanvas { composeCanvas ->
+                    val nativeCanvas = composeCanvas.nativeCanvas
+                    val bitmap = textureBitmap!!
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                        isDither = true
+                    }
+                    for (i in 1 until screenPoints.lastIndex) {
+                        val vertexSlots = intArrayOf(0, i, i + 1)
+                        val src = FloatArray(6)
+                        val dst = FloatArray(6)
+                        val triangle = AndroidPath()
+                        vertexSlots.forEachIndexed { slot, faceIndex ->
+                            val uv = mesh.uvs[face.uvPoints[faceIndex]]
+                            src[slot * 2] = uv.first * bitmap.width
+                            src[slot * 2 + 1] = (1f - uv.second) * bitmap.height
+                            val point = screenPoints[faceIndex]
+                            dst[slot * 2] = point.x
+                            dst[slot * 2 + 1] = point.y
+                            if (slot == 0) triangle.moveTo(point.x, point.y) else triangle.lineTo(point.x, point.y)
+                        }
+                        triangle.close()
+                        val matrix = Matrix()
+                        if (matrix.setPolyToPoly(src, 0, dst, 0, 3)) {
+                            nativeCanvas.save()
+                            nativeCanvas.clipPath(triangle)
+                            nativeCanvas.drawBitmap(bitmap, matrix, paint)
+                            nativeCanvas.restore()
+                        }
+                    }
+                }
+            } else {
+                drawPath(outline, fill)
+            }
+            drawPath(
+                outline,
+                if (cadMode) Color(0xFF526777) else Color.Black.copy(alpha = 0.36f),
+                style = Stroke(width = if (cadMode) 1.1f else 0.55f)
+            )
         }
-        if (stripeEnabled) {
+        if (stripeEnabled && textureBitmap == null) {
             val stripeY = centerY + size.height * 0.09f
             drawLine(accentColor, androidx.compose.ui.geometry.Offset(size.width * 0.20f, stripeY),
                 androidx.compose.ui.geometry.Offset(size.width * 0.80f, stripeY - size.height * 0.025f),
