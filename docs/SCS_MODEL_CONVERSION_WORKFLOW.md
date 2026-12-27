@@ -19,6 +19,14 @@ blender --background --python tools/blender/prepare_glb_for_scs.py -- `
 
 The script imports the GLB, preserves mesh objects/material slots/UV layers, saves a Blender project and writes a source inspection report. It does not automatically invent SCS shaders, locators, variants, collision, or vehicle definitions.
 
+## Automated original-coach SCS resource export
+
+The repository now includes `tools/blender/export_glb_to_scs.py`. It uses the official SCS Blender Tools add-on (not a custom PMD/PMG encoder) to import the original GLB, create an SCS Root Object and default part, assign the official `eut2.dif` shader preset to the imported material slots, create a simple white TGA base texture with per-material diffuse tint, and invoke the SCS PIM exporter.
+
+The Windows GitHub Actions job downloads Blender 3.6 LTS, the official SCS Blender Tools add-on, and SCS Conversion Tools v2.21 (targeting ETS2 1.58+). It then exports the intermediate resources, runs preflight validation, executes the official converter, and packages the converted cache with a manifest, icon, and description as `BUSModEts2_OriginalCoach_ModelResources.scs`. A successful workflow run uploads the archive and diagnostic reports as `BUSModEts2-OriginalCoach-SCS-Prototype`.
+
+This is intentionally labelled a **model-resource prototype**. It contains the original coach's converted model/material resources and a valid mod manifest, but it is not yet a selectable/drivable bus. The game-specific vehicle/chassis definitions, engine, wheels, accessory slots, collision and interior/exterior hookups still need integration with a legally usable ETS2 vehicle base. Do not call this a complete vehicle mod until those definitions exist and it has been tested in ETS2.
+
 ## Stage B — author/export with official SCS Blender Tools
 
 Open the saved `.blend` in Blender with the official SCS Blender Tools add-on installed. Complete the SCS-specific work for the exact vehicle and intended mod type:
@@ -87,7 +95,7 @@ This creates the GLB and UV guide under `build/jetbus_style_template/`. Review t
 
 The repository workflow now has two independent jobs: generate/validate the original coach GLB and UV guide, and assemble the Android debug APK with JDK 17 and Gradle 8.9. Successful runs upload original-coach-glb-and-uv and BUSModEts2-debug-apk artifacts. A workflow definition or commit alone is not proof of a successful run; check the Actions run and artifact list before declaring either output built.
 
-The SCS conversion stage remains a Windows/toolchain stage. Install the official SCS Blender Tools add-on and the Conversion Tools version matching the installed ETS2 version. SCS documentation explains that Blender Tools export intermediate PIM resources and Conversion Tools convert the complete resource tree into game binary resources before packing. The conversion runner in this repository invokes convert.cmd, so it must be run on Windows with the official tool folder present. Final .scs packaging and in-game validation are not complete until the required SCS intermediate resources and actual vehicle integration definitions exist.
+The SCS conversion stage is automated on a Windows GitHub Actions runner using the official SCS Blender Tools add-on and Conversion Tools v2.21 for ETS2 1.58+. For a different ETS2 version, change the converter version to match the installed game. SCS documentation explains that Blender Tools export intermediate PIM resources and Conversion Tools convert the complete resource tree into game binary resources before packing. The conversion runner in this repository invokes convert.cmd, so it must be run on Windows with the official tool folder present. Final .scs packaging and in-game validation are not complete until the required SCS intermediate resources and actual vehicle integration definitions exist.
 
 Official references:
 - https://modding.scssoft.com/wiki/Documentation/Tools/Conversion_Tools
