@@ -12,6 +12,7 @@ It does not create vehicle/chassis definitions or make the bus drivable by itsel
 import argparse
 import os
 import sys
+import math
 from pathlib import Path
 
 import bpy
@@ -96,6 +97,9 @@ def main():
     default_part = root.scs_object_part_inventory[0].name
 
     for obj in meshes:
+        # Blender Y is forward; SCS coordinate conversion maps Blender Y to game Z.
+        # The source generator uses +X as the coach front, so rotate it to +Y for SCS export.
+        obj.rotation_euler.z = math.pi / 2.0
         obj.parent = root
         obj.scs_props.scs_part = default_part
         for mat in obj.data.materials:
