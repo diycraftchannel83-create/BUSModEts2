@@ -10,11 +10,11 @@ import sys
 from pathlib import Path, PurePosixPath
 
 TEXTURE_SUFFIXES = {".dds", ".tga", ".png", ".bmp", ".jpg", ".jpeg"}
-QUOTED_PATH = re.compile(r'"([^"\\r\\n]+)"')
+QUOTED_PATH = re.compile(r'"([^"\r\n]+)"')
 
 
 def _inside(base: Path, relative: str) -> Path:
-    normalized = relative.replace("\\\\", "/")
+    normalized = relative.replace("\\", "/")
     pure = PurePosixPath(normalized)
     if pure.is_absolute() or any(part in {"", ".", ".."} for part in pure.parts):
         raise ValueError(f"Invalid relative resource path: {relative}")
@@ -27,7 +27,7 @@ def _inside(base: Path, relative: str) -> Path:
 
 
 def _normalized_resource(value: str) -> str:
-    return value.replace("\\\\", "/").lstrip("/").casefold()
+    return value.replace("\\", "/").lstrip("/").casefold()
 
 
 def _material_texture_references(material: Path) -> list[str]:
@@ -37,7 +37,7 @@ def _material_texture_references(material: Path) -> list[str]:
         return []
     references = []
     for match in QUOTED_PATH.finditer(content):
-        value = match.group(1).replace("\\\\", "/")
+        value = match.group(1).replace("\\", "/")
         if PurePosixPath(value).suffix.lower() in TEXTURE_SUFFIXES:
             references.append(value)
     return references
@@ -99,17 +99,17 @@ def create_workspace(template_root: str, material_path: str, texture_path: str,
         "warnings": warnings,
     }
     (target / "skin-project.json").write_text(
-        json.dumps(record, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8"
+        json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     (target / "README.txt").write_text(
-        f"{record['project_name']}\\n\\n"
-        "This is a safe livery texture workspace, not a ready-to-install SCS mod.\\n"
-        f"Source material: {record['source_material']}\\n"
-        f"Source texture: {record['source_texture']}\\n"
-        f"Material reference check: {reference_status}\\n"
-        f"Copied texture: {record['workspace_texture']}\\n\\n"
-        "Next: edit/export your livery texture, then create the vehicle-specific skin/accessory\\n"
-        "definitions and material setup using the matching SCS Blender Tools workflow.\\n",
+        f"{record['project_name']}\n\n"
+        "This is a safe livery texture workspace, not a ready-to-install SCS mod.\n"
+        f"Source material: {record['source_material']}\n"
+        f"Source texture: {record['source_texture']}\n"
+        f"Material reference check: {reference_status}\n"
+        f"Copied texture: {record['workspace_texture']}\n\n"
+        "Next: edit/export your livery texture, then create the vehicle-specific skin/accessory\n"
+        "definitions and material setup using the matching SCS Blender Tools workflow.\n",
         encoding="utf-8"
     )
     return record
