@@ -1,23 +1,20 @@
 #!/usr/bin/env python3
-"""Create a non-destructive ETS2 livery workspace from verified template resources.
-
-This tool deliberately does not synthesize vehicle/skin SII definitions or
-rewrite compiled model/material assets. It copies a user-selected texture into
-a clean workspace and records the source material mapping for manual SCS setup.
-"""
+"""Create a non-destructive ETS2 livery workspace from template resources."""
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path, PurePosixPath
 
 TEXTURE_SUFFIXES = {".dds", ".tga", ".png", ".bmp", ".jpg", ".jpeg"}
+QUOTED_PATH = re.compile(r'"([^"\\r\\n]+)"')
 
 
 def _inside(base: Path, relative: str) -> Path:
-    normalized = relative.replace("\\", "/")
+    normalized = relative.replace("\\\\", "/")
     pure = PurePosixPath(normalized)
     if pure.is_absolute() or any(part in {"", ".", ".."} for part in pure.parts):
         raise ValueError(f"Invalid relative resource path: {relative}")
@@ -29,21 +26,57 @@ def _inside(base: Path, relative: str) -> Path:
     return candidate
 
 
+def _normalized_resource(value: str) -> str:
+    return value.replace("\\\\", "/").lstrip("/").casefold()
+
+
+def _material_texture_references(material: Path) -> list[str]:
+    try:
+        content = material.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return []
+    references = []
+    for match in QUOTED_PATH.finditer(content):
+        value = match.group(1).replace("\\\\", "/")
+        if PurePosixPath(value).suffix.lower() in TEXTURE_SUFFIXES:
+            references.append(value)
+    return references
+
+
 def create_workspace(template_root: str, material_path: str, texture_path: str,
                      destination: str, project_name: str = "My Jetbus 5 Livery") -> dict:
     base = Path(template_root).resolve()
     target = Path(destination).resolve()
     if not base.is_dir():
         raise ValueError(f"Template folder does not exist: {base}")
-    if target.exists():
-        if not target.is_dir() or any(target.iterdir()):
-            raise ValueError("Destination must be a new or empty folder.")
+    if target.exists() and (not target.is_dir() or any(target.iterdir())):
+        raise ValueError("Destination must be a new or empty folder.")
     material = _inside(base, material_path)
     texture = _inside(base, texture_path)
     if not material.is_file() or material.suffix.lower() != ".mat":
         raise ValueError("Selected material must be an existing .mat file inside the template.")
     if not texture.is_file() or texture.suffix.lower() not in TEXTURE_SUFFIXES:
         raise ValueError("Selected texture must be an existing supported image/texture inside the template.")
+
+    material_refs = _material_texture_references(material)
+    selected_rel = texture.relative_to(base).as_posix()
+    selected_norm = _normalized_resource(selected_rel)
+    matching_refs = [
+        ref for ref in material_refs
+        if _normalized_resource(ref) == selected_norm
+        or PurePosixPath(_normalized_resource(ref)).name == PurePosixPath(selected_norm).name
+    ]
+    reference_status = "matched" if matching_refs else ("no-texture-references-found" if not material_refs else "not-matched")
+    warnings = [
+        "A material reference match does not prove that this slot is the livery/diffuse channel; verify it in SCS tools.",
+        "No SII skin or vehicle accessory definitions were generated.",
+        "No compiled PMD/PMG or source MAT files were modified.",
+        "Use SCS Blender Tools and the matching vehicle author's documentation to create valid skin definitions."
+    ]
+    if reference_status == "not-matched":
+        warnings.insert(0, "The selected texture was not found among quoted texture references in the selected material; verify the material/texture pairing.")
+    elif reference_status == "no-texture-references-found":
+        warnings.insert(0, "No readable texture references were found in the selected material; pairing could not be verified.")
 
     target.mkdir(parents=True, exist_ok=True)
     texture_dir = target / "texture"
@@ -52,32 +85,31 @@ def create_workspace(template_root: str, material_path: str, texture_path: str,
     shutil.copy2(texture, copied_texture)
 
     record = {
-        "schema_version": 1,
+        "schema_version": 2,
         "project_name": project_name.strip() or "My ETS2 Livery",
         "template_root": str(base),
         "source_material": material.relative_to(base).as_posix(),
-        "source_texture": texture.relative_to(base).as_posix(),
+        "source_texture": selected_rel,
+        "material_texture_references": material_refs,
+        "selected_texture_reference_status": reference_status,
+        "matching_material_references": matching_refs,
         "workspace_texture": copied_texture.relative_to(target).as_posix(),
         "workflow_state": "texture-workspace-created",
         "requires_manual_scs_setup": True,
-        "warnings": [
-            "The selected texture is a candidate only; verify that it is the correct livery/diffuse slot.",
-            "No SII skin or vehicle accessory definitions were generated.",
-            "No compiled PMD/PMG or MAT files were modified.",
-            "Use SCS Blender Tools and the matching vehicle author's documentation to create valid skin definitions."
-        ]
+        "warnings": warnings,
     }
     (target / "skin-project.json").write_text(
-        json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        json.dumps(record, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8"
     )
     (target / "README.txt").write_text(
-        f"{record['project_name']}\n\n"
-        "This is a safe livery texture workspace, not a ready-to-install SCS mod.\n"
-        f"Source material: {record['source_material']}\n"
-        f"Source texture: {record['source_texture']}\n"
-        f"Copied texture: {record['workspace_texture']}\n\n"
-        "Next: edit/export your livery texture, then create the vehicle-specific skin/accessory\n"
-        "definitions and material setup using the matching SCS Blender Tools workflow.\n",
+        f"{record['project_name']}\\n\\n"
+        "This is a safe livery texture workspace, not a ready-to-install SCS mod.\\n"
+        f"Source material: {record['source_material']}\\n"
+        f"Source texture: {record['source_texture']}\\n"
+        f"Material reference check: {reference_status}\\n"
+        f"Copied texture: {record['workspace_texture']}\\n\\n"
+        "Next: edit/export your livery texture, then create the vehicle-specific skin/accessory\\n"
+        "definitions and material setup using the matching SCS Blender Tools workflow.\\n",
         encoding="utf-8"
     )
     return record
