@@ -28,7 +28,7 @@ def safe_extract_scs(archive_path: str | Path, destination: str | Path) -> int:
         planned: list[tuple[zipfile.ZipInfo, Path]] = []
         seen: set[str] = set()
         for info in infos:
-            name = info.filename.replace("\\\\", "/")
+            name = info.filename.replace("\\", "/")
             relative = PurePosixPath(name)
             if (relative.is_absolute() or not relative.parts
                     or any(part in ("", ".", "..") for part in relative.parts)
