@@ -46,6 +46,7 @@ class ScsProjectValidatorTests(unittest.TestCase):
         self.assertEqual(report["status"], "ready-for-conversion-with-warnings")
         self.assertEqual(report["modelPimCount"], 1)
         self.assertEqual(report["modelPitCount"], 1)
+        self.assertTrue(any("No texture image files" in item for item in report["warnings"]))
 
     def test_missing_pit_blocks_project(self):
         (self.project / "model.pit").unlink()
@@ -55,6 +56,8 @@ class ScsProjectValidatorTests(unittest.TestCase):
         self.assertTrue(any(".pit" in item for item in report["errors"]))
 
     def test_missing_referenced_texture_blocks_project(self):
+        material_dir = self.project / "vehicle" / "skins"
+        material_dir.mkdir(parents=True)
         (self.project / "body.mat").write_text(
             'texture : "vehicle/skins/body.tobj"\\n', encoding="utf-8"
         )
@@ -71,6 +74,14 @@ class ScsProjectValidatorTests(unittest.TestCase):
         result, report = self.run_validator()
         self.assertNotEqual(result.returncode, 0)
         self.assertTrue(any("placeholders" in item for item in report["errors"]))
+
+    def test_resource_path_cannot_escape_project_base(self):
+        (self.project / "body.mat").write_text(
+            'texture : "../outside.tobj"\\n', encoding="utf-8"
+        )
+        result, report = self.run_validator()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(any("escapes project base" in item for item in report["errors"]))
 
 
 if __name__ == "__main__":
