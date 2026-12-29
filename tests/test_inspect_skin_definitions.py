@@ -1,6 +1,8 @@
+import tempfile
 import unittest
+from pathlib import Path
 
-from tools.ets2.inspect_skin_definitions import inspect_definition_text
+from tools.ets2.inspect_skin_definitions import inspect_definition_text, inspect_directory
 
 
 class SkinDefinitionInspectorTests(unittest.TestCase):
@@ -32,6 +34,25 @@ accessory_paint_job_data : paint.test
         found = inspect_definition_text(source)
         self.assertEqual(len(found), 1)
         self.assertIn("value: 1", found[0]["definition"])
+
+    def test_resolves_referenced_resources_and_reports_missing_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "material").mkdir()
+            (root / "vehicle").mkdir()
+            (root / "vehicle" / "body.dds").write_bytes(b"dds")
+            (root / "def.sii").write_text(
+                'accessory_paint_job_data : paint.test {\n'
+                ' texture: "/vehicle/body.dds"\n'
+                ' material: "/material/missing.mat"\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            report = inspect_directory(str(root))
+            self.assertEqual(report["candidate_block_count"], 1)
+            block = report["candidates"][0]
+            self.assertEqual(block["resource_references"][0]["resolved_path"], "vehicle/body.dds")
+            self.assertEqual(block["missing_resource_references"][0]["reason"], "not-found-in-template")
 
     def test_unclosed_block_is_not_reported(self):
         self.assertEqual(inspect_definition_text("accessory_paint_job_data : bad { name: 1"), [])
