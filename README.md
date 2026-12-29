@@ -1,38 +1,66 @@
-# BUSModEts2 — 3D Bus Livery Studio
+# BUSModEts2 — Bus Livery Studio
 
-Android and Windows desktop livery tooling with a Blender-assisted asset-preparation pipeline for Euro Truck Simulator 2 bus mods.
+BUSModEts2 is a cross-platform livery workflow for creating and previewing bus skins, inspecting authorized ETS2 SCS templates, preparing model assets, and packaging SCS resources through the official SCS toolchain.
 
-## Implemented foundation
-- Kotlin + Jetpack Compose Android app.
-- Interactive Jetbus-style coach concept preview with drag-to-rotate perspective, body/accent palettes, striping toggle, and Realistis/CAD modes.
-- 2D texture painting canvas with color palette, adjustable brush, undo, clear, and 2048×2048 PNG export.
-- SCS archive index inspector with model/material/texture/definition counts and ZIP encryption-flag detection.
-- Original Blender-generated Indonesian three-axle coach concept with visible glazing, right-hand-drive cockpit, 20 passenger seats, and generated SVG UV guide.
-- GLB 2.0 import parser and lightweight read-only model preview for supported meshes, indices, materials, and UVs.
-- JSON compatibility profile catalog.
-- Windows desktop Livery Studio with layered 2D texture editing, PNG/DDS export, UV guide overlay, and interactive 3D mesh preview for GLB/glTF/OBJ plus Blender-assisted FBX conversion, and an advanced SCS packaging dialog for already-exported SCS resources.
+## Applications
 
-## Windows Livery Studio
-See [desktop/README.md](desktop/README.md). Launch `desktop/run_windows.bat` on Windows 10/11 with Python 3.10+; the first run installs the desktop dependencies. Blender is needed for FBX conversion.
+### Windows Livery Studio
+The Windows desktop application includes:
+- Layered 2D livery canvas, brush, text, logo/image import, layer visibility/opacity/reordering and canvas resizing.
+- Editable `.bmlivery` project save/open, PNG export and DDS export through a user-supplied `texconv.exe`.
+- UV guide overlay and interactive 3D preview for GLB/glTF/OBJ, with Blender-assisted FBX conversion.
+- Per-mesh texture assignment saved with the project.
+- SCS archive inspection and safe extraction, material/texture reference mapping, and skin-definition candidate inspection.
+- Livery workspace creation and preflight validation of selected material/texture references.
+- Advanced SCS conversion/package dialog for projects containing valid SCS intermediate resources.
 
-## Desktop asset pipeline
-See [Desktop asset pipeline](docs/DESKTOP_PIPELINE.md) and [SCS model conversion workflow](docs/SCS_MODEL_CONVERSION_WORKFLOW.md). Blender 3.6+ is required to generate the original coach GLB and SVG UV guide. GitHub Actions also generates and validates these assets, commits them to the repository, and builds the Android debug APK.
+Launch on Windows 10/11 with Python 3.10+:
+1. Open the repository folder.
+2. Run `desktop/run_windows.bat`.
+3. The script creates a virtual environment, installs desktop dependencies and starts the application.
 
-## Important limitations
-- The Android GLB viewer is a lightweight projected preview, not a full Filament/PBR renderer; unsupported glTF features are documented in the loader.
-- The Blender template is an original generic blockout, not an official Jetbus mesh. Its Smart UV layout is only a starter guide.
-- Layer-based texture painting, DDS encoding, exact mod-specific UV mapping, and complete SCS vehicle authoring/export remain future milestones.
-- Protected or encrypted assets are not bypassed. Use assets you are authorized to modify.
+A portable Windows x64 package is built by GitHub Actions. Download the artifact named `BUSModEts2-LiveryStudio-Windows-x64` from the successful workflow run, extract it, and launch `BUSModEts2-LiveryStudio.exe`.
 
-## Build Android
-Open in Android Studio with JDK 17, sync Gradle, then run the app on Android 8.0+. GitHub Actions builds a debug APK and uploads it as the `BUSModEts2-debug-apk` artifact on successful runs.
+### Android
+The Android app uses Kotlin and Jetpack Compose. It includes a bus concept preview, paint/texture canvas, color and stripe controls, model preview and UV-oriented workflow. Build the debug APK with Android Studio/JDK 17 or download the `BUSModEts2-debug-apk` artifact from a successful GitHub Actions run.
 
-## Roadmap
-1. Refine original coach geometry, proportions, UVs, and material assignments.
-2. Complete the SCS Blender Tools project with valid SCS materials, locators, collision, and model parts.
-3. Integrate the coach with a compatible ETS2 vehicle/chassis definition set.
-4. Complete layer-based texture editing and DDS export.
-5. Convert, package, and validate the mod in the target ETS2 version.
+## SCS workflow
+
+1. Import an SCS/ZIP archive that you are authorized to use.
+2. Inspect its vehicle definitions, materials, texture references and readable skin/paint-job blocks.
+3. Extract the archive safely to a new empty workspace.
+4. Create a livery workspace from a selected material and texture candidate.
+5. Review the material-to-texture mapping and skin-definition candidate report.
+6. Prepare a valid SCS Blender Tools project, including required model parts, materials, locators, collision and vehicle definitions.
+7. Run preflight validation.
+8. Convert and package using the official SCS Conversion Tools.
+9. Test the resulting mod in the target ETS2 version.
+
+The SCS archive inspector is not a decryption or protection bypass tool. The skin-definition inspector extracts heuristic candidates; it does not automatically author or certify valid paint-job definitions. A resource path existing on disk does not prove that its material semantics are correct.
+
+## Original model assets
+
+The repository includes an original generic Indonesian three-axle coach concept and a UV starter guide. It is not an official Jetbus mesh and must not be represented as a game-ready recreation of a commercial bus body. Use a compatible authorized base model when producing a real vehicle mod.
+
+## Build and validation
+
+GitHub Actions provides:
+- Python syntax and SCS pipeline tests.
+- Windows x64 desktop packaging.
+- Android debug APK assembly.
+- Blender/SCS model-resource export and conversion pipeline, with diagnostic reports.
+
+Artifacts are published only when their respective workflow jobs succeed. A successful CI build proves that the pipeline completed, not that the mod has been visually or functionally tested in ETS2. In-game validation is still required.
+
+## Requirements
+
+- Windows 10/11 for the desktop app.
+- Python 3.10+ for desktop source execution.
+- Blender 3.6+ for FBX conversion and SCS model export.
+- Official SCS Blender Tools and SCS Conversion Tools for SCS resource conversion.
+- Android Studio with JDK 17 for local Android builds.
+- ETS2 installation for final in-game mod validation.
 
 ## Compatibility targets
-Jetbus 2/3/5 (including variants), Legacy SR2, double decker, Avante, Discovery, Scorpion X, Skyliner, and custom profiles. These are compatibility targets, not bundled copyrighted models.
+
+Jetbus 2/3/5 variants, Legacy SR2, double decker, Avante, Discovery, Scorpion X and custom bus profiles are intended compatibility targets. They are not bundled commercial models and require matching authorized geometry, UVs, materials and vehicle definitions.
