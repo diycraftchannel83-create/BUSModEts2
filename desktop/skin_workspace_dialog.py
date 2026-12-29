@@ -81,7 +81,7 @@ class SkinWorkspaceDialog(QDialog):
             )
             QMessageBox.information(
                 self, "Workspace created",
-                f"Workspace livery berhasil dibuat:\\n{self.destination.text()}\\n\\n"
+                f"Workspace livery berhasil dibuat:\n{self.destination.text()}\n\n"
                 "Buka folder tersebut untuk mengedit salinan tekstur. Definisi SII dan material SCS belum dibuat."
             )
             self.accept()
