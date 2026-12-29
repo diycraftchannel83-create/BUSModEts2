@@ -19,7 +19,6 @@ MAX_TEXT_SCAN_BYTES = 100 * 1024 * 1024
 MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
 TEXTURE_SUFFIXES = {".dds", ".tobj", ".tga", ".bmp", ".png", ".jpg", ".jpeg"}
 TEXTURE_PATTERN = re.compile(r'"([^"\r\n]+)"')
-;]+)"?', re.IGNORECASE)
 
 
 def _texture_role(text: str, match_start: int) -> str:
