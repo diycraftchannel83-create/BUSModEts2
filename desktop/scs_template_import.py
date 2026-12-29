@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import stat
+import sys
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -9,6 +10,10 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog,
     QMessageBox, QPlainTextEdit
 )
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from tools.ets2.analyze_scs_template import inspect_archive
 
@@ -31,7 +36,7 @@ def safe_extract_scs(archive_path: str, destination: str) -> int:
         if total > MAX_TOTAL_UNCOMPRESSED:
             raise ValueError("Ukuran hasil ekstraksi melebihi batas aman 8 GiB.")
         for info in infos:
-            raw_name = info.filename.replace("\\\\", "/")
+            raw_name = info.filename.replace("\\", "/")
             relative = PurePosixPath(raw_name)
             if relative.is_absolute() or not relative.parts or any(p in ("", ".", "..") for p in relative.parts):
                 raise ValueError(f"Path arsip tidak aman: {info.filename}")
