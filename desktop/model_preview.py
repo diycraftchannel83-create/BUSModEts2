@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QPointF
-from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF, QImage
 from PySide6.QtWidgets import QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog, QMessageBox, QDialogButtonBox
 
 
@@ -13,11 +13,16 @@ class ModelPreview(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.meshes = []
+        self.texture = None
         self.yaw = -0.55
         self.pitch = 0.22
         self.zoom = 1.0
         self.last_pos = None
         self.setMinimumSize(700, 560)
+
+    def set_texture(self, image):
+        self.texture = image.copy() if image is not None else None
+        self.update()
 
     def load_model(self, path):
         import numpy as np
@@ -26,7 +31,9 @@ class ModelPreview(QWidget):
         meshes = []
         for geometry in scene.geometry.values():
             if hasattr(geometry, "vertices") and hasattr(geometry, "faces") and len(geometry.faces):
-                meshes.append((np.asarray(geometry.vertices), np.asarray(geometry.faces)))
+                uv = getattr(getattr(geometry, "visual", None), "uv", None)
+                meshes.append((np.asarray(geometry.vertices), np.asarray(geometry.faces),
+                               None if uv is None else np.asarray(uv)))
         if not meshes:
             raise ValueError("No polygon mesh was found in this model.")
         self.meshes = meshes
@@ -50,7 +57,7 @@ class ModelPreview(QWidget):
         cy, sy = math.cos(self.yaw), math.sin(self.yaw)
         cp, sp = math.cos(self.pitch), math.sin(self.pitch)
         polygons = []
-        for vertices, faces in self.meshes:
+        for vertices, faces, uv in self.meshes:
             v = vertices - center
             x = v[:, 0] * cy - v[:, 1] * sy
             y0 = v[:, 0] * sy + v[:, 1] * cy
@@ -60,11 +67,22 @@ class ModelPreview(QWidget):
                       for a, b, c in zip(x, y, z)]
             for face in faces:
                 tri = [screen[int(idx)] for idx in face[:3]]
-                polygons.append((sum(p[2] for p in tri)/3.0, tri))
+                face_color = None
+                if self.texture is not None and uv is not None and len(face) >= 3:
+                    coords = uv[np.asarray(face[:3], dtype=int)]
+                    u = max(0.0, min(1.0, float(coords[:, 0].mean())))
+                    v = max(0.0, min(1.0, float(coords[:, 1].mean())))
+                    px = min(self.texture.width()-1, int(u * (self.texture.width()-1)))
+                    py = min(self.texture.height()-1, int((1.0-v) * (self.texture.height()-1)))
+                    face_color = self.texture.pixelColor(px, py)
+                polygons.append((sum(p[2] for p in tri)/3.0, tri, face_color))
         polygons.sort(key=lambda item: item[0])
-        for depth, tri in polygons:
+        for depth, tri, face_color in polygons:
             shade = max(65, min(205, int(145 + depth * 24)))
-            painter.setBrush(QColor(shade, min(220, shade+14), min(235, shade+25)))
+            if face_color is not None and face_color.alpha() > 0:
+                painter.setBrush(face_color)
+            else:
+                painter.setBrush(QColor(shade, min(220, shade+14), min(235, shade+25)))
             painter.setPen(QPen(QColor("#10151d"), 0.6))
             painter.drawPolygon(QPolygonF([QPointF(p[0], p[1]) for p in tri]))
         painter.setPen(QColor("#aebdce"))
@@ -108,6 +126,9 @@ class ModelPreviewDialog(QDialog):
         close.rejected.connect(self.reject)
         row.addWidget(close)
         layout.addLayout(row)
+
+    def set_texture(self, image):
+        self.preview.set_texture(image)
 
     def import_model(self):
         path, _ = QFileDialog.getOpenFileName(self, "Import authorized 3D vehicle model", "",
