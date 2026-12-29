@@ -21,17 +21,22 @@ class ScsTemplateDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Import / Analyze SCS Template")
-        self.resize(760, 560)
+        self.resize(820, 620)
         self.archive_path = ""
+        self.report = None
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel(
-            "Pilih arsip .scs/.zip dari komputer. BUSModEts2 akan membaca struktur tanpa "
-            "mengubah arsip sumber. Ekstraksi opsional dilakukan ke folder yang Anda pilih."
+            "Pilih arsip .scs/.zip. Analisis membaca definisi kendaraan, material, dan referensi "
+            "tekstur tanpa mengubah arsip sumber. Petunjuk kanal material bersifat perkiraan."
         ))
         row = QHBoxLayout()
         self.select_button = QPushButton("Select SCS archive")
         self.select_button.clicked.connect(self.select_archive)
         row.addWidget(self.select_button)
+        self.export_button = QPushButton("Export analysis JSON")
+        self.export_button.setEnabled(False)
+        self.export_button.clicked.connect(self.export_report)
+        row.addWidget(self.export_button)
         self.extract_button = QPushButton("Extract template to folder")
         self.extract_button.setEnabled(False)
         self.extract_button.clicked.connect(self.extract_archive)
@@ -45,6 +50,9 @@ class ScsTemplateDialog(QDialog):
         close.clicked.connect(self.accept)
         layout.addWidget(close)
 
+    def _write_json(self, path: Path):
+        path.write_text(json.dumps(self.report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+
     def select_archive(self):
         path, _ = QFileDialog.getOpenFileName(
             self, "Select ETS2 SCS template", "", "ETS2 archives (*.scs *.zip);;All files (*)"
@@ -53,15 +61,33 @@ class ScsTemplateDialog(QDialog):
             return
         try:
             report = inspect_archive(path)
-            self.archive_path = path
             report["source_path"] = str(Path(path).resolve())
             report["import_mode"] = "local-read-only-analysis"
+            self.archive_path = path
+            self.report = report
             self.summary.setPlainText(json.dumps(report, indent=2, ensure_ascii=False))
+            self.export_button.setEnabled(True)
             self.extract_button.setEnabled(True)
         except Exception as exc:
             self.archive_path = ""
+            self.report = None
+            self.export_button.setEnabled(False)
             self.extract_button.setEnabled(False)
             QMessageBox.critical(self, "SCS analysis failed", str(exc))
+
+    def export_report(self):
+        if not self.report:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export SCS analysis report", "busmodets2-scs-analysis.json", "JSON (*.json)"
+        )
+        if not path:
+            return
+        try:
+            self._write_json(Path(path))
+            QMessageBox.information(self, "Report exported", f"Laporan analisis disimpan:\\n{path}")
+        except OSError as exc:
+            QMessageBox.critical(self, "Report export failed", str(exc))
 
     def extract_archive(self):
         if not self.archive_path:
@@ -75,12 +101,25 @@ class ScsTemplateDialog(QDialog):
             report["source_path"] = str(Path(self.archive_path).resolve())
             report["extracted_to"] = str(Path(destination).resolve())
             report["extracted_file_count"] = count
+            self.report = report
             report_path = Path(destination) / "busmodets2-template-report.json"
-            report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            self._write_json(report_path)
+            mapping_path = Path(destination) / "busmodets2-material-texture-map.json"
+            mapping_path.write_text(
+                json.dumps({
+                    "archive": report["archive"],
+                    "materials_with_texture_refs": report["materials_with_texture_refs"],
+                    "material_texture_slot_count": report["material_texture_slot_count"],
+                    "material_texture_map": report["material_texture_map"],
+                    "notes": report["notes"],
+                }, indent=2, ensure_ascii=False) + "\\n",
+                encoding="utf-8",
+            )
             QMessageBox.information(
                 self, "Template imported",
-                f"{count} file berhasil diekstrak ke:\n{destination}\n\n"
-                f"Laporan: {report_path.name}\n"
+                f"{count} file berhasil diekstrak ke:\\n{destination}\\n\\n"
+                f"Laporan: {report_path.name}\\n"
+                f"Peta material/tekstur: {mapping_path.name}\\n"
                 "Arsip sumber tetap utuh. Folder tujuan harus kosong."
             )
         except Exception as exc:
