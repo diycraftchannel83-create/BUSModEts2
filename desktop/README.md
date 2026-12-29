@@ -40,3 +40,19 @@ py -3 main.py
 
 ## Important
 The livery workspace generator does not generate SII skin/accessory definitions or rewrite source MAT/model resources; a vehicle-specific SCS setup remains necessary. The 3D preview is a lightweight CPU rasterizer, not a full physically based renderer; accurate skin placement depends on valid UV coordinates and a texture layout matching the imported vehicle. Per-mesh texture assignments are preview-only overrides and are not yet saved into the `.bmlivery` project or automatically converted into SCS material definitions. FBX files are converted through Blender's FBX importer and glTF exporter; Blender must be installed for that workflow. This editor creates textures; it does not guess a mod's UV layout, material path, skin definition, or vehicle compatibility. Use the exact UV template and texture settings supplied by the authorized vehicle/mod author. DDS export is an optional external conversion step. The SCS packaging dialog runs a read-only preflight validator and then the official-converter wrapper; it requires valid SCS intermediate resources and a matching manifest. The preflight report is saved as `busmodets2-preflight.json` inside the selected project folder. It does not create a complete vehicle model, material setup, or skin definition from a generic GLB. In-game validation remains a separate stage.
+
+
+## Per-mesh texture assignments in project files
+
+The 3D preview supports assigning a separate image texture to each imported mesh.
+Assignments are identified by the mesh name plus its occurrence number (for example,
+`Body#1`) and are now stored inside the `.bmlivery` ZIP project under
+`mesh_textures/`. Reopening the project restores the saved assignment set; when
+the same model is imported again, matching mesh keys are reapplied automatically.
+The canvas texture remains the fallback for meshes without an override.
+
+Older version-1 `.bmlivery` projects remain readable. The new save format uses
+project metadata version 2. If a model changes its mesh names or ordering, some
+saved assignments may not match and must be reassigned in the preview. This is
+a preview/editor feature only; it does not create or rewrite SCS `.mat`,
+`.sii`, `.pmd`, or `.pmg` assets.
