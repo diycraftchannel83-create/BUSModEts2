@@ -1,0 +1,49 @@
+{
+  "reference_name": "Jetbus 5 Hanzelart 1.58 (user-supplied archive)",
+  "archive_entries": 2564,
+  "files": 2229,
+  "archive_size_bytes": 166739797,
+  "root_files": [
+    "description.txt",
+    "hanzel.jpg",
+    "manifest.sii"
+  ],
+  "top_level_directories": [
+    "automat",
+    "def",
+    "material",
+    "unit",
+    "vehicle"
+  ],
+  "extension_counts": {
+    ".dds": 457,
+    ".mat": 469,
+    ".pma": 115,
+    ".pmc": 12,
+    ".pmd": 105,
+    ".pmg": 105,
+    ".sii": 470,
+    ".sui": 78,
+    ".tobj": 460,
+    ".jpg": 1,
+    ".txt": 1
+  },
+  "categories": {
+    "model_and_animation": [
+      ".pmd",
+      ".pmg",
+      ".pmc",
+      ".pma"
+    ],
+    "texture_and_material": [
+      ".dds",
+      ".tobj",
+      ".mat"
+    ],
+    "definitions": [
+      ".sii",
+      ".sui"
+    ]
+  },
+  "redistribution": "reference-only; original third-party archive and assets are not included"
+}
