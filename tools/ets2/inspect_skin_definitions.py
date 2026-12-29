@@ -13,14 +13,14 @@ MAX_TOTAL_BYTES = 100 * 1024 * 1024
 MAX_FILES = 200_000
 MAX_BLOCKS = 5_000
 RESOURCE_SUFFIXES = {'.sii', '.sui', '.mat', '.tobj', '.dds', '.tga', '.pmd', '.pmg', '.pmc', '.pma'}
-QUOTED_VALUE = re.compile(r'"([^"\\r\\n]+)"')
+QUOTED_VALUE = re.compile(r'"([^"\r\n]+)"')
 
 def _resource_reference_report(block: str, base: Path) -> dict:
     references = []
     missing = []
     seen = set()
     for match in QUOTED_VALUE.finditer(block):
-        raw = match.group(1).replace('\\\\', '/')
+        raw = match.group(1).replace('\\', '/')
         if Path(raw).suffix.lower() not in RESOURCE_SUFFIXES:
             continue
         parts = Path(raw.lstrip('/')).parts
@@ -166,37 +166,6 @@ def inspect_definition_text(text: str, source: str = "<memory>") -> list[dict]:
     results.sort(key=lambda item: item["line_start"])
     return results
 
-
-RESOURCE_SUFFIXES = {'.sii', '.sui', '.mat', '.tobj', '.dds', '.tga', '.pmd', '.pmg', '.pmc', '.pma'}
-QUOTED_VALUE = re.compile(r'"([^"\\r\\n]+)"')
-
-def _resource_reference_report(block: str, base: Path) -> dict:
-    references = []
-    missing = []
-    seen = set()
-    for match in QUOTED_VALUE.finditer(block):
-        raw = match.group(1).replace('\\\\', '/')
-        if Path(raw).suffix.lower() not in RESOURCE_SUFFIXES:
-            continue
-        parts = Path(raw.lstrip('/')).parts
-        if not parts or any(part in {'..', '.'} for part in parts):
-            missing.append({'reference': raw, 'reason': 'unsafe-or-invalid-path'})
-            continue
-        key = '/'.join(parts).casefold()
-        if key in seen:
-            continue
-        seen.add(key)
-        candidate = (base / Path(*parts)).resolve()
-        try:
-            candidate.relative_to(base)
-        except ValueError:
-            missing.append({'reference': raw, 'reason': 'outside-template-root'})
-            continue
-        if candidate.is_file():
-            references.append({'reference': raw, 'resolved_path': candidate.relative_to(base).as_posix()})
-        else:
-            missing.append({'reference': raw, 'reason': 'not-found-in-template'})
-    return {'resource_references': references, 'missing_resource_references': missing}
 
 def inspect_directory(root: str) -> dict:
     base = Path(root).resolve()
