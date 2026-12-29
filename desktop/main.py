@@ -128,6 +128,7 @@ class MainWindow(QMainWindow):
         self.current_color = QColor("#e51d2a")
         self.guide: QImage | None = None
         self._undo_snapshot = None
+        self.mesh_texture_overrides = {}
 
         root = QWidget()
         outer = QVBoxLayout(root)
@@ -339,9 +340,11 @@ class MainWindow(QMainWindow):
         self.status.setText(f"Imported: {Path(path).name}")
 
     def open_model_preview(self):
-        dialog = ModelPreviewDialog(self)
+        dialog = ModelPreviewDialog(self, self.mesh_texture_overrides)
         dialog.set_texture(self.composite())
-        dialog.exec()
+        if dialog.exec() == dialog.DialogCode.Accepted:
+            self.mesh_texture_overrides = dialog.get_texture_overrides()
+            self.status.setText(f"3D preview texture assignments: {len(self.mesh_texture_overrides)} mesh(es). Save project to keep them.")
 
     def open_scs_packager(self):
         ScsPackagerDialog(self).exec()
@@ -430,7 +433,7 @@ class MainWindow(QMainWindow):
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 tmp_path = Path(tmp)
-                metadata = {"version": 1, "width": self.width_px, "height": self.height_px, "layers": []}
+                metadata = {"version": 2, "width": self.width_px, "height": self.height_px, "layers": [], "mesh_textures": {}}
                 with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
                     for index, layer in enumerate(self.layers):
                         filename = f"layers/layer_{index:03d}.png"
@@ -440,6 +443,15 @@ class MainWindow(QMainWindow):
                         archive.write(image_path, filename)
                         metadata["layers"].append({"name": layer.name, "file": filename,
                                                    "visible": layer.visible, "opacity": layer.opacity})
+                    for index, (mesh_key, image) in enumerate(self.mesh_texture_overrides.items()):
+                        if image is None or image.isNull():
+                            continue
+                        filename = f"mesh_textures/mesh_{index:03d}.png"
+                        image_path = tmp_path / f"mesh_{index:03d}.png"
+                        if not image.save(str(image_path), "PNG"):
+                            raise RuntimeError(f"Could not save texture override for {mesh_key}.")
+                        archive.write(image_path, filename)
+                        metadata["mesh_textures"][mesh_key] = filename
                     archive.writestr("project.json", json.dumps(metadata, indent=2))
             self.status.setText(f"Project saved: {Path(path).name}")
         except Exception as exc:
@@ -453,6 +465,20 @@ class MainWindow(QMainWindow):
             with zipfile.ZipFile(path, "r") as archive:
                 metadata = json.loads(archive.read("project.json"))
                 width, height = int(metadata["width"]), int(metadata["height"])
+                if not (1 <= width <= 8192 and 1 <= height <= 8192):
+                    raise ValueError("Project canvas dimensions are outside the supported 1–8192 range.")
+                archive_names = set(archive.namelist())
+                loaded_mesh_textures = {}
+                for mesh_key, filename in metadata.get("mesh_textures", {}).items():
+                    if not isinstance(mesh_key, str) or not isinstance(filename, str):
+                        raise ValueError("Invalid mesh texture metadata.")
+                    normalized = filename.replace("\\", "/")
+                    if normalized.startswith("/") or ".." in normalized.split("/") or normalized not in archive_names:
+                        raise ValueError("Unsafe or missing mesh texture entry in project archive.")
+                    image = QImage.fromData(archive.read(normalized), "PNG")
+                    if image.isNull():
+                        raise ValueError(f"Invalid mesh texture image for {mesh_key}.")
+                    loaded_mesh_textures[mesh_key] = image
                 loaded = []
                 for entry in metadata["layers"]:
                     data = archive.read(entry["file"])
@@ -464,6 +490,7 @@ class MainWindow(QMainWindow):
             if not loaded:
                 raise ValueError("Project contains no layers.")
             self.width_px, self.height_px, self.layers = width, height, loaded
+            self.mesh_texture_overrides = loaded_mesh_textures
             self.guide = None
             self.show_guide.setChecked(False)
             self.refresh_layer_list()
