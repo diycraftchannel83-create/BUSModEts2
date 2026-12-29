@@ -10,7 +10,7 @@ Android and Windows desktop livery tooling with a Blender-assisted asset-prepara
 - Original Blender-generated Indonesian three-axle coach concept with visible glazing, right-hand-drive cockpit, 20 passenger seats, and generated SVG UV guide.
 - GLB 2.0 import parser and lightweight read-only model preview for supported meshes, indices, materials, and UVs.
 - JSON compatibility profile catalog.
-- Windows desktop Livery Studio with layered 2D texture editing, PNG/DDS export, UV guide overlay, and interactive 3D mesh preview for GLB/glTF/OBJ plus Blender-assisted FBX conversion.
+- Windows desktop Livery Studio with layered 2D texture editing, PNG/DDS export, UV guide overlay, and interactive 3D mesh preview for GLB/glTF/OBJ plus Blender-assisted FBX conversion, and an advanced SCS packaging dialog for already-exported SCS resources.
 
 ## Windows Livery Studio
 See [desktop/README.md](desktop/README.md). Launch `desktop/run_windows.bat` on Windows 10/11 with Python 3.10+; the first run installs the desktop dependencies. Blender is needed for FBX conversion.
