@@ -132,7 +132,10 @@ class SkinWorkspaceDialog(QDialog):
             QMessageBox.information(
                 self, "Workspace created",
                 f"Workspace livery berhasil dibuat:\n{self.destination.text()}\n\n"
-                "Canvas editor disimpan terpisah jika opsi export aktif. Definisi SII dan material SCS belum dibuat."
+                f"Pemeriksaan referensi material: {result['selected_texture_reference_status']}\n"
+                f"Referensi tekstur ditemukan: {len(result['matching_material_references'])}\n"
+                "Periksa peringatan pada skin-project.json. Canvas editor disimpan terpisah jika opsi export aktif. "
+                "Definisi SII dan material SCS belum dibuat."
             )
             self.accept()
         except Exception as exc:
