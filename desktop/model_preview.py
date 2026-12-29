@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QPointF
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF, QImage
-from PySide6.QtWidgets import QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog, QMessageBox, QDialogButtonBox
+from PySide6.QtWidgets import QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog, QMessageBox, QDialogButtonBox, QListWidget, QListWidgetItem
 
 
 class ModelPreview(QWidget):
@@ -24,6 +24,13 @@ class ModelPreview(QWidget):
 
     def set_texture(self, image):
         self.texture = image.copy() if image is not None else None
+        self.update()
+
+    def set_mesh_texture(self, mesh_index, image):
+        if image is None or image.isNull():
+            self.mesh_textures.pop(mesh_index, None)
+        else:
+            self.mesh_textures[mesh_index] = image.copy()
         self.update()
 
     def load_model(self, path):
@@ -88,7 +95,7 @@ class ModelPreview(QWidget):
                 rz
             ))
 
-            has_uv = texture_pixels is not None and uv is not None and len(uv) == len(vertices)
+            has_uv = mesh_texture_pixels is not None and uv is not None and len(uv) == len(vertices)
             for face in faces:
                 indices = np.asarray(face[:3], dtype=np.int64)
                 tri = projected[indices]
@@ -127,10 +134,10 @@ class ModelPreview(QWidget):
                     tri_uv = np.asarray(uv[indices], dtype=np.float32)
                     tex_u = w0 * tri_uv[0, 0] + w1 * tri_uv[1, 0] + w2 * tri_uv[2, 0]
                     tex_v = w0 * tri_uv[0, 1] + w1 * tri_uv[1, 1] + w2 * tri_uv[2, 1]
-                    tex_h, tex_w = texture_pixels.shape[:2]
+                    tex_h, tex_w = mesh_texture_pixels.shape[:2]
                     sample_x = np.floor(np.mod(tex_u, 1.0) * tex_w).astype(np.int64) % tex_w
                     sample_y = np.floor((1.0 - np.mod(tex_v, 1.0)) * tex_h).astype(np.int64) % tex_h
-                    sampled = texture_pixels[sample_y, sample_x, :3]
+                    sampled = mesh_texture_pixels[sample_y, sample_x, :3]
                     region = background[min_y:max_y+1, min_x:max_x+1]
                     region[visible] = sampled[visible]
                 else:
@@ -213,6 +220,11 @@ class ModelPreviewDialog(QDialog):
                     count = self.preview.load_model(str(converted))
             else:
                 count = self.preview.load_model(path)
+            self.mesh_list.clear()
+            for index, mesh in enumerate(self.preview.meshes):
+                self.mesh_list.addItem(QListWidgetItem(mesh[3]))
+            if self.mesh_list.count():
+                self.mesh_list.setCurrentRow(0)
             self.info.setText(f"{source.name} • {count} mesh object(s)")
         except Exception as exc:
             QMessageBox.critical(self, "Model import failed", str(exc))
