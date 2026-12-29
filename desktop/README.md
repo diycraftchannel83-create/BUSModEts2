@@ -66,3 +66,8 @@ and a small set of evidence lines. This is a discovery aid, not a parser or
 compatibility verdict: review the complete definition block and its referenced
 resources before reusing it. The analyzer does not generate or modify skin
 definitions automatically.
+
+
+## Inspecting extracted skin definitions
+
+The **Inspect skin definitions** action can scan an extracted template folder and export a JSON report containing balanced candidate blocks from readable SII/SUI files. Each result includes its relative source path, line range, marker categories, and full extracted block. Braces inside quoted strings and common comments are ignored by the block scanner. The scan is bounded by file-size, total-byte, file-count, and candidate-count limits. This remains a review aid only: it does not validate the complete SCS grammar, resolve every resource reference, or generate a vehicle-compatible skin definition.
