@@ -44,7 +44,7 @@ class AnalyzeScsTemplateTests(unittest.TestCase):
             with zipfile.ZipFile(archive_path, "w") as archive:
                 archive.writestr(
                     "def/vehicle/truck/paint_job/sample.sii",
-                    'accessory_paint_job_data : sample.paint_job {\\n name: "Sample"\\n }\\n',
+                    'accessory_paint_job_data : sample.paint_job {\n name: "Sample"\n }\n',
                 )
             report = inspect_archive(str(archive_path))
             self.assertEqual(report["skin_definition_candidate_count"], 1)
