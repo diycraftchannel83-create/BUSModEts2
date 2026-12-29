@@ -9,6 +9,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from model_preview import ModelPreviewDialog
+from scs_packager import ScsPackagerDialog
 
 from PySide6.QtCore import Qt, QPointF, QRectF
 from PySide6.QtGui import QAction, QColor, QFont, QImage, QPainter, QPen, QPixmap
@@ -228,7 +229,8 @@ class MainWindow(QMainWindow):
         self.addToolBar(toolbar)
         for label, slot in [
             ("New", self.new_project), ("Open", self.open_project), ("Save", self.save_project),
-            ("Export PNG", self.export_png), ("Export DDS", self.export_dds)
+            ("Export PNG", self.export_png), ("Export DDS", self.export_dds),
+            ("Build SCS (advanced)", self.open_scs_packager)
         ]:
             action = QAction(label, self)
             action.triggered.connect(slot)
@@ -334,6 +336,9 @@ class MainWindow(QMainWindow):
         dialog = ModelPreviewDialog(self)
         dialog.set_texture(self.composite())
         dialog.exec()
+
+    def open_scs_packager(self):
+        ScsPackagerDialog(self).exec()
 
     def load_guide(self):
         path, _ = QFileDialog.getOpenFileName(self, "Load UV guide", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)")
