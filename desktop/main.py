@@ -342,7 +342,7 @@ class MainWindow(QMainWindow):
     def open_model_preview(self):
         dialog = ModelPreviewDialog(self, self.mesh_texture_overrides)
         dialog.set_texture(self.composite())
-        if dialog.exec() == dialog.DialogCode.Accepted:
+        if dialog.exec() == 1:
             self.mesh_texture_overrides = dialog.get_texture_overrides()
             self.status.setText(f"3D preview texture assignments: {len(self.mesh_texture_overrides)} mesh(es). Save project to keep them.")
 
@@ -420,6 +420,7 @@ class MainWindow(QMainWindow):
             return
         self.width_px = self.height_px = 2048
         self.layers = [Layer("Base Paint", blank_image(2048, 2048))]
+        self.mesh_texture_overrides = {}
         self.guide = None
         self.show_guide.setChecked(False)
         self.refresh_layer_list()
