@@ -68,16 +68,16 @@ def create_workspace(template_root: str, material_path: str, texture_path: str,
         ]
     }
     (target / "skin-project.json").write_text(
-        json.dumps(record, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8"
+        json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     (target / "README.txt").write_text(
-        f"{record['project_name']}\\n\\n"
-        "This is a safe livery texture workspace, not a ready-to-install SCS mod.\\n"
-        f"Source material: {record['source_material']}\\n"
-        f"Source texture: {record['source_texture']}\\n"
-        f"Copied texture: {record['workspace_texture']}\\n\\n"
-        "Next: edit/export your livery texture, then create the vehicle-specific skin/accessory\\n"
-        "definitions and material setup using the matching SCS Blender Tools workflow.\\n",
+        f"{record['project_name']}\n\n"
+        "This is a safe livery texture workspace, not a ready-to-install SCS mod.\n"
+        f"Source material: {record['source_material']}\n"
+        f"Source texture: {record['source_texture']}\n"
+        f"Copied texture: {record['workspace_texture']}\n\n"
+        "Next: edit/export your livery texture, then create the vehicle-specific skin/accessory\n"
+        "definitions and material setup using the matching SCS Blender Tools workflow.\n",
         encoding="utf-8"
     )
     return record
