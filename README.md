@@ -11,6 +11,7 @@ The Windows desktop application includes:
 - UV guide overlay and interactive 3D preview for GLB/glTF/OBJ, with Blender-assisted FBX conversion.
 - Per-mesh texture assignment saved with the project.
 - SCS archive inspection and safe extraction, material/texture reference mapping, and skin-definition candidate inspection.
+- Native PMG import handoff to Blender + ConverterPIX, automatic .blend and GLB preview export, and per-mesh livery editing (requires a compatible community SCS Tools add-on).
 - Livery workspace creation and preflight validation of selected material/texture references.
 - Advanced SCS conversion/package dialog for projects containing valid SCS intermediate resources.
 
@@ -29,14 +30,15 @@ The Android app uses Kotlin and Jetpack Compose. It includes a bus concept previ
 1. Import an SCS/ZIP archive that you are authorized to use.
 2. Inspect its vehicle definitions, materials, texture references and readable skin/paint-job blocks.
 3. Extract the archive safely to a new empty workspace.
-4. Create a livery workspace from a selected material and texture candidate.
-5. Review the material-to-texture mapping and skin-definition candidate report.
-6. Prepare a valid SCS Blender Tools project, including required model parts, materials, locators, collision and vehicle definitions.
-7. Run preflight validation.
-8. Convert and package using the official SCS Conversion Tools.
-9. Test the resulting mod in the target ETS2 version.
+4. (Optional) Click Import native PMG via Blender to use the installed SCS Tools + ConverterPIX importer; after Blender imports the selected model, BUSModEts2 saves a .blend and generates a GLB preview.
+5. Create a livery workspace from a selected material and texture candidate.
+6. Review the material-to-texture mapping and skin-definition candidate report.
+7. Prepare a valid SCS Blender Tools project, including required model parts, materials, locators, collision and vehicle definitions.
+8. Run preflight validation.
+9. Convert and package using the official SCS Conversion Tools.
+10. Test the resulting mod in the target ETS2 version.
 
-The SCS archive inspector is not a decryption or protection bypass tool. The skin-definition inspector extracts heuristic candidates; it does not automatically author or certify valid paint-job definitions. A resource path existing on disk does not prove that its material semantics are correct.
+The SCS archive inspector is not a decryption or protection bypass tool. The skin-definition inspector extracts heuristic candidates; it does not automatically author or certify valid paint-job definitions. A resource path existing on disk does not prove that its material semantics are correct. Native PMG import requires Blender 5.x and a compatible SCS Tools community add-on with ConverterPIX; the add-on is not bundled. Encrypted assets are not decrypted. See the native PMG preview guide in docs/SCS_ASSET_PIPELINE.md for setup and limitations.
 
 ## Original model assets
 
