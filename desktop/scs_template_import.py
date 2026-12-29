@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
+
+from PySide6.QtCore import QTimer
 
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog,
@@ -25,7 +29,13 @@ class ScsTemplateDialog(QDialog):
         self.resize(820, 620)
         self.archive_path = ""
         self.extracted_folder = ""
+        self.native_preview_path = ""
+        self.native_status_path = ""
+        self.native_import_running = False
         self.report = None
+        self.native_status_timer = QTimer(self)
+        self.native_status_timer.setInterval(1500)
+        self.native_status_timer.timeout.connect(self.poll_native_import_status)
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel(
             "Pilih arsip .scs/.zip. Analisis membaca definisi kendaraan, material, dan referensi "
@@ -48,6 +58,15 @@ class ScsTemplateDialog(QDialog):
         self.preview_button.setToolTip("Open a GLB, glTF, OBJ, or FBX vehicle model and edit its mesh textures.")
         self.preview_button.clicked.connect(self.open_extracted_preview)
         row.addWidget(self.preview_button)
+        self.native_import_button = QPushButton("Import native PMG via Blender")
+        self.native_import_button.setEnabled(False)
+        self.native_import_button.setToolTip("Use the installed SCS Tools + ConverterPIX importer to convert a real PMG model into a GLB preview.")
+        self.native_import_button.clicked.connect(self.start_native_scs_import)
+        row.addWidget(self.native_import_button)
+        self.native_preview_button = QPushButton("Open converted PMG preview")
+        self.native_preview_button.setEnabled(False)
+        self.native_preview_button.clicked.connect(self.open_native_preview)
+        row.addWidget(self.native_preview_button)
         self.inspect_button = QPushButton("Inspect skin definitions")
         self.inspect_button.clicked.connect(self.inspect_definitions)
         row.addWidget(self.inspect_button)
@@ -74,12 +93,14 @@ class ScsTemplateDialog(QDialog):
             report["source_path"] = str(Path(path).resolve())
             report["import_mode"] = "local-read-only-analysis"
             self.archive_path = path
+            self.native_import_button.setEnabled(True)
             self.report = report
             self.summary.setPlainText(json.dumps(report, indent=2, ensure_ascii=False))
             self.export_button.setEnabled(True)
             self.extract_button.setEnabled(True)
         except Exception as exc:
             self.archive_path = ""
+            self.native_import_button.setEnabled(False)
             self.report = None
             self.export_button.setEnabled(False)
             self.extract_button.setEnabled(False)
@@ -156,6 +177,128 @@ class ScsTemplateDialog(QDialog):
             )
         except Exception as exc:
             QMessageBox.critical(self, "Template extraction failed", str(exc))
+
+
+    def start_native_scs_import(self):
+        if not self.archive_path or not Path(self.archive_path).is_file():
+            QMessageBox.information(self, "Select SCS archive", "Pilih arsip SCS terlebih dahulu.")
+            return
+        blender, _ = QFileDialog.getOpenFileName(
+            self, "Select Blender 5.x executable", "",
+            "Blender executable (blender.exe);;All files (*)",
+        )
+        if not blender:
+            return
+        try:
+            version = subprocess.run(
+                [blender, "--version"], capture_output=True, text=True, timeout=15,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            version_text = (version.stdout or version.stderr).splitlines()[0]
+            if version.returncode != 0 or "Blender 5." not in version_text:
+                QMessageBox.warning(
+                    self, "Blender 5.x required",
+                    "Importer ConverterPIX yang digunakan membutuhkan Blender 5.x.\n"
+                    f"Versi terdeteksi: {version_text or 'tidak diketahui'}",
+                )
+                return
+        except Exception as exc:
+            QMessageBox.critical(self, "Blender check failed", str(exc))
+            return
+
+        source_dir = Path(self.extracted_folder) if self.extracted_folder else Path(self.archive_path).parent
+        output_dir = source_dir / "_busmodets2_native_preview"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        script = REPO_ROOT / "tools" / "blender" / "import_scs_archive_to_glb.py"
+        if not script.is_file():
+            QMessageBox.critical(self, "Importer script missing", f"File tidak ditemukan:\n{script}")
+            return
+
+        self.native_status_path = str(output_dir / "blender_import_status.json")
+        self.native_preview_path = str(output_dir / "scs_model_preview.glb")
+        Path(self.native_status_path).write_text(
+            json.dumps({"state": "starting", "message": "Launching Blender."}, indent=2),
+            encoding="utf-8",
+        )
+        log_path = output_dir / "blender_import.log"
+        try:
+            with log_path.open("w", encoding="utf-8", errors="replace") as log:
+                flags = (
+                    getattr(subprocess, "DETACHED_PROCESS", 0)
+                    | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                )
+                subprocess.Popen(
+                    [
+                        blender, "--python", str(script), "--",
+                        "--archive", str(Path(self.archive_path).resolve()),
+                        "--output-dir", str(output_dir.resolve()),
+                    ],
+                    cwd=str(output_dir),
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    creationflags=flags,
+                )
+            self.native_import_running = True
+            self.native_import_button.setEnabled(False)
+            self.native_status_timer.start()
+            self.summary.appendPlainText(
+                "\nBlender ConverterPIX sedang disiapkan.\n"
+                f"Log: {log_path}\n"
+                "Di Blender, pilih file PMG bus pada browser ConverterPIX. "
+                "Jika model memerlukan aset game, tambahkan base.scs dan base_share.scs melalui Add Archives to List."
+            )
+            QMessageBox.information(
+                self, "Blender importer launched",
+                "Blender sudah dijalankan. Pilih arsip yang diminta, lalu pilih model .pmg pada browser ConverterPIX.\n\n"
+                "Setelah model selesai diimpor, Blender otomatis menyimpan file .blend dan mengekspor GLB untuk preview.",
+            )
+        except Exception as exc:
+            self.native_import_running = False
+            self.native_import_button.setEnabled(True)
+            QMessageBox.critical(self, "Could not launch Blender", str(exc))
+
+    def poll_native_import_status(self):
+        if not self.native_status_path:
+            self.native_status_timer.stop()
+            return
+        status_file = Path(self.native_status_path)
+        if not status_file.is_file():
+            return
+        try:
+            status = json.loads(status_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return
+        state = status.get("state")
+        if state == "success":
+            self.native_status_timer.stop()
+            self.native_import_running = False
+            self.native_preview_path = status.get("glb", self.native_preview_path)
+            self.native_preview_button.setEnabled(Path(self.native_preview_path).is_file())
+            self.native_import_button.setEnabled(True)
+            self.summary.appendPlainText(
+                f"\nSCS PMG import selesai: {status.get('mesh_count', 0)} mesh.\n"
+                f"Preview: {self.native_preview_path}\n"
+                f"File Blender: {status.get('blend', '')}"
+            )
+        elif state == "error":
+            self.native_status_timer.stop()
+            self.native_import_running = False
+            self.native_import_button.setEnabled(True)
+            self.summary.appendPlainText("\nSCS PMG import gagal: " + str(status.get("message", "Unknown error")))
+            QMessageBox.warning(
+                self, "SCS PMG import failed",
+                str(status.get("message", "Periksa blender_import.log pada folder preview.")),
+            )
+
+    def open_native_preview(self):
+        path = Path(self.native_preview_path) if self.native_preview_path else None
+        if path is None or not path.is_file():
+            QMessageBox.information(self, "Preview not ready", "GLB hasil impor PMG belum tersedia.")
+            return
+        if self.parent() is None or not hasattr(self.parent(), "open_model_preview"):
+            QMessageBox.warning(self, "Preview unavailable", "Jendela editor utama tidak tersedia.")
+            return
+        self.parent().open_model_preview(str(path))
 
     def open_extracted_preview(self):
         if not self.extracted_folder:
