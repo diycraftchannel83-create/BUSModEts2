@@ -31,7 +31,9 @@ class ModelPreview(QWidget):
         import trimesh
         scene = trimesh.load(path, force="scene", process=False)
         meshes = []
-        for geometry in scene.geometry.values():
+        # Scene.dump applies each node's transform; iterating scene.geometry directly
+        # would place instanced parts at their untransformed source coordinates.
+        for geometry in scene.dump(concatenate=False):
             if hasattr(geometry, "vertices") and hasattr(geometry, "faces") and len(geometry.faces):
                 uv = getattr(getattr(geometry, "visual", None), "uv", None)
                 meshes.append((np.asarray(geometry.vertices), np.asarray(geometry.faces),
