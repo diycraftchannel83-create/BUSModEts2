@@ -1,6 +1,6 @@
 # BUSModEts2 — 3D Bus Livery Studio
 
-Android-first livery concept editor with a desktop Blender asset-preparation companion for Euro Truck Simulator 2 bus mods.
+Android and Windows desktop livery tooling with a Blender-assisted asset-preparation pipeline for Euro Truck Simulator 2 bus mods.
 
 ## Implemented foundation
 - Kotlin + Jetpack Compose Android app.
@@ -10,8 +10,12 @@ Android-first livery concept editor with a desktop Blender asset-preparation com
 - Original Blender-generated Indonesian three-axle coach concept with visible glazing, right-hand-drive cockpit, 20 passenger seats, and generated SVG UV guide.
 - GLB 2.0 import parser and lightweight read-only model preview for supported meshes, indices, materials, and UVs.
 - JSON compatibility profile catalog.
+- Windows desktop Livery Studio with layered 2D texture editing, PNG/DDS export, UV guide overlay, and interactive 3D mesh preview for GLB/glTF/OBJ plus Blender-assisted FBX conversion.
 
-## Desktop companion
+## Windows Livery Studio
+See [desktop/README.md](desktop/README.md). Launch `desktop/run_windows.bat` on Windows 10/11 with Python 3.10+; the first run installs the desktop dependencies. Blender is needed for FBX conversion.
+
+## Desktop asset pipeline
 See [Desktop asset pipeline](docs/DESKTOP_PIPELINE.md) and [SCS model conversion workflow](docs/SCS_MODEL_CONVERSION_WORKFLOW.md). Blender 3.6+ is required to generate the original coach GLB and SVG UV guide. GitHub Actions also generates and validates these assets, commits them to the repository, and builds the Android debug APK.
 
 ## Important limitations
