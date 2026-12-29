@@ -94,16 +94,22 @@ def export_result(mesh_count):
                 "Blender glTF exporter is unavailable. Enable/install the glTF 2.0 exporter, then retry."
             )
         bpy.ops.wm.save_as_mainfile(filepath=str(BLEND))
-        result = bpy.ops.export_scene.gltf(
-            filepath=str(GLB),
-            export_format="GLB",
-            export_texcoords=True,
-            export_normals=True,
-            export_materials="EXPORT",
-            export_image_format="AUTO",
-            export_apply=True,
-            export_yup=True,
-        )
+        window = bpy.context.window
+        view_area = next((area for area in window.screen.areas if area.type == "VIEW_3D"), None) if window else None
+        if window is None or view_area is None:
+            raise RuntimeError("No active Blender 3D View is available for GLB export.")
+        view_region = next((region for region in view_area.regions if region.type == "WINDOW"), None)
+        with bpy.context.temp_override(window=window, area=view_area, region=view_region):
+            result = bpy.ops.export_scene.gltf(
+                filepath=str(GLB),
+                export_format="GLB",
+                export_texcoords=True,
+                export_normals=True,
+                export_materials="EXPORT",
+                export_image_format="AUTO",
+                export_apply=True,
+                export_yup=True,
+            )
         if "FINISHED" not in result or not GLB.is_file() or GLB.stat().st_size < 20:
             raise RuntimeError("Blender did not produce a valid GLB preview.")
         FINISHED = True
@@ -200,12 +206,19 @@ def start_import():
         "INFO",
     )
     try:
-        bpy.ops.scs_tools.converter_pix_import("INVOKE_DEFAULT", filepath=str(ARCHIVE))
+        window = bpy.context.window
+        view_area = next((area for area in window.screen.areas if area.type == "VIEW_3D"), None) if window else None
+        if window is None or view_area is None:
+            raise RuntimeError("No active Blender 3D View is available. Open Blender with its normal UI.")
+        view_region = next((region for region in view_area.regions if region.type == "WINDOW"), None)
+        with bpy.context.temp_override(window=window, area=view_area, region=view_region):
+            bpy.ops.scs_tools.converter_pix_import("INVOKE_DEFAULT", filepath=str(ARCHIVE))
     except Exception as exc:
         fail(f"Could not open the SCS ConverterPIX importer: {exc}\n{traceback.format_exc()}")
         return None
 
-    return monitor_import
+    bpy.app.timers.register(monitor_import, first_interval=1.0)
+    return None
 
 
 try:
