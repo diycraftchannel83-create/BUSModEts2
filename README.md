@@ -48,7 +48,9 @@ GitHub Actions provides:
 - Python syntax and SCS pipeline tests.
 - Windows x64 desktop packaging.
 - Android debug APK assembly.
-- Blender/SCS model-resource export and conversion pipeline, with diagnostic reports.
+- Optional Blender/SCS model-resource export and conversion, run only on demand.
+
+The normal push/PR build intentionally skips the heavyweight SCS conversion job. To run it, open **Actions → Build Android app and original coach assets → Run workflow**, select the branch, enable **Jalankan export Blender Tools dan konversi SCS (proses berat)**, then start the workflow. Leave it disabled for routine app builds. This keeps normal Android/desktop validation fast and prevents downloading Blender/SCS toolchains on every commit.
 
 Artifacts are published only when their respective workflow jobs succeed. A successful CI build proves that the pipeline completed, not that the mod has been visually or functionally tested in ETS2. In-game validation is still required.
 
