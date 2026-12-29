@@ -24,7 +24,7 @@ py -3 main.py
 - Save/open editable `.bmlivery` project files
 - Export final PNG texture
 - Optional DDS conversion through a user-supplied Microsoft DirectXTex `texconv.exe`
-- Local SCS template analyzer and guarded extraction into a selected workspace
+- Local SCS template analyzer with per-material texture-slot mapping and guarded extraction into a selected workspace
 
 ## Workflow
 1. Import a UV guide using **Load UV Guide**; this is only a visual reference.
@@ -33,7 +33,7 @@ py -3 main.py
 4. Hide the UV guide before exporting; it is never included in the final texture.
 5. Save the editable project and export a PNG.
 6. For DDS, choose a compatible `texconv.exe` and a compression format supported by the target ETS2 material/profile.
-7. Use **Import / Analyze SCS Template** to select an existing `.scs`/`.zip` archive from your PC. The app reports its manifest, vehicle definitions, model/material counts, folder layout, and file extensions without modifying the source archive. **Extract template to folder** safely extracts the archive to a folder you choose; it rejects path traversal, symlinks, excessive entry counts, and oversized archives. This local import does not upload the binary to GitHub and does not automatically convert a third-party vehicle into an editable SCS Blender Tools project. The destination must be empty; the app writes `busmodets2-template-report.json` into the extracted workspace.
+7. Use **Import / Analyze SCS Template** to select an existing `.scs`/`.zip` archive from your PC. The app reports its manifest, vehicle definitions, model/material counts, folder layout, and file extensions without modifying the source archive. It also exports a material-to-texture slot map (`busmodets2-material-texture-map.json` after extraction); role labels are heuristic hints only and must be verified against the original material and SCS tools. **Extract template to folder** safely extracts the archive to a folder you choose; it rejects path traversal, symlinks, excessive entry counts, and oversized archives. This local import does not upload the binary to GitHub and does not automatically convert a third-party vehicle into an editable SCS Blender Tools project. The destination must be empty; the app writes `busmodets2-template-report.json` into the extracted workspace.
 8. Open **Build SCS (advanced)** after exporting a valid SCS Blender Tools project. Select the project base, official SCS Conversion Tools folder, valid `manifest.sii`, and output `.scs` path. Run **Run Preflight** to inspect model exports, referenced resources, and manifest metadata. The build button automatically repeats preflight before starting the official converter.
 
 ## Important
