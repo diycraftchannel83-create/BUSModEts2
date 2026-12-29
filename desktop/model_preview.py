@@ -264,6 +264,39 @@ class ModelPreviewDialog(QDialog):
         self.texture_overrides.pop(self.preview.mesh_keys[index], None)
         self.mesh_list.item(index).setText(self.preview.meshes[index][3])
 
+    def load_model_path(self, path):
+        source = Path(path)
+        if not source.is_file():
+            raise FileNotFoundError(f"Model file not found: {source}")
+        if source.suffix.lower() == ".fbx":
+            blender, _ = QFileDialog.getOpenFileName(
+                self, "Select Blender executable for FBX conversion", "", "Blender (blender.exe)",
+            )
+            if not blender:
+                return
+            script = Path(__file__).with_name("convert_fbx.py")
+            with tempfile.TemporaryDirectory() as tmp:
+                converted = Path(tmp) / "converted_model.glb"
+                result = subprocess.run(
+                    [blender, "--background", "--python", str(script), "--", str(source), str(converted)],
+                    capture_output=True, text=True,
+                )
+                if result.returncode != 0 or not converted.is_file():
+                    raise RuntimeError(result.stderr or result.stdout or "FBX conversion failed.")
+                count = self.preview.load_model(str(converted))
+        else:
+            count = self.preview.load_model(str(source))
+        self.mesh_list.clear()
+        for index, mesh in enumerate(self.preview.meshes):
+            key = self.preview.mesh_keys[index]
+            self.mesh_list.addItem(QListWidgetItem(mesh[3]))
+            if key in self.texture_overrides:
+                self.preview.set_mesh_texture(index, self.texture_overrides[key])
+        if self.mesh_list.count():
+            self.mesh_list.setCurrentRow(0)
+        self.info.setText(f"{source.name} • {count} mesh object(s)")
+        return count
+
     def import_model(self):
         path, _ = QFileDialog.getOpenFileName(
             self, "Import authorized 3D vehicle model", "",
@@ -272,33 +305,6 @@ class ModelPreviewDialog(QDialog):
         if not path:
             return
         try:
-            source = Path(path)
-            if source.suffix.lower() == ".fbx":
-                blender, _ = QFileDialog.getOpenFileName(
-                    self, "Select Blender executable for FBX conversion", "", "Blender (blender.exe)",
-                )
-                if not blender:
-                    return
-                script = Path(__file__).with_name("convert_fbx.py")
-                with tempfile.TemporaryDirectory() as tmp:
-                    converted = Path(tmp) / "converted_model.glb"
-                    result = subprocess.run(
-                        [blender, "--background", "--python", str(script), "--", str(source), str(converted)],
-                        capture_output=True, text=True,
-                    )
-                    if result.returncode != 0 or not converted.is_file():
-                        raise RuntimeError(result.stderr or result.stdout or "FBX conversion failed.")
-                    count = self.preview.load_model(str(converted))
-            else:
-                count = self.preview.load_model(path)
-            self.mesh_list.clear()
-            for index, mesh in enumerate(self.preview.meshes):
-                key = self.preview.mesh_keys[index]
-                self.mesh_list.addItem(QListWidgetItem(mesh[3]))
-                if key in self.texture_overrides:
-                    self.preview.set_mesh_texture(index, self.texture_overrides[key])
-            if self.mesh_list.count():
-                self.mesh_list.setCurrentRow(0)
-            self.info.setText(f"{source.name} • {count} mesh object(s)")
+            self.load_model_path(path)
         except Exception as exc:
             QMessageBox.critical(self, "Model import failed", str(exc))
