@@ -17,7 +17,7 @@ class ScsPackagerDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Advanced SCS Package Builder")
         self.resize(820, 560)
-        self.repo_root = Path(__file__).resolve().parent.parent
+        self.repo_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
         self.script = self.repo_root / "tools" / "ets2" / "build_scs_mod.py"
         self.validator = self.repo_root / "tools" / "ets2" / "validate_scs_project.py"
 
