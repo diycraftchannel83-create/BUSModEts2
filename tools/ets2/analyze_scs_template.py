@@ -18,7 +18,12 @@ MAX_ENTRIES = 200_000
 MAX_TEXT_SCAN_BYTES = 100 * 1024 * 1024
 MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
 TEXTURE_SUFFIXES = {".dds", ".tobj", ".tga", ".bmp", ".png", ".jpg", ".jpeg"}
-TEXTURE_PATTERN = re.compile(r'"([^"\r\n]+)"')
+TEXTURE_PATTERN = re.compile(r'"([^"\\r\\n]+)"')
+SKIN_MARKERS = {
+    "paint_job": re.compile(r"\\b(?:accessory_paint_job_data|paint_job|vehicle_paint_job)\\b", re.I),
+    "skin_or_livery": re.compile(r"\\b(?:skin|livery)\\b", re.I),
+    "vehicle_accessory": re.compile(r"\\b(?:accessory_data|accessory_hookup_data)\\b", re.I),
+}
 
 
 def _texture_role(text: str, match_start: int) -> str:
@@ -62,6 +67,7 @@ def inspect_archive(path: str) -> dict:
         material_files: list[str] = []
         vehicle_definition_files: list[str] = []
         material_texture_map: list[dict] = []
+        skin_definition_candidates: list[dict] = []
         scanned_bytes = 0
 
         for info in files:
@@ -96,6 +102,20 @@ def inspect_archive(path: str) -> dict:
                         "texture_slots": refs,
                         "texture_slot_count": len(refs),
                     })
+                elif suffix in DEFINITION_EXTS:
+                    marker_hits = [name for name, pattern in SKIN_MARKERS.items() if pattern.search(content)]
+                    if marker_hits and len(skin_definition_candidates) < 500:
+                        snippets = []
+                        for line_number, line in enumerate(content.splitlines(), start=1):
+                            if any(pattern.search(line) for pattern in SKIN_MARKERS.values()):
+                                snippets.append({"line": line_number, "text": line.strip()[:300]})
+                                if len(snippets) >= 20:
+                                    break
+                        skin_definition_candidates.append({
+                            "file": normalized,
+                            "marker_types": marker_hits,
+                            "evidence_lines": snippets,
+                        })
             except (OSError, RuntimeError, zipfile.BadZipFile):
                 continue
 
@@ -120,6 +140,8 @@ def inspect_archive(path: str) -> dict:
             "material_files": sorted(material_files),
             "vehicle_definition_files": sorted(vehicle_definition_files),
             "material_texture_map": material_texture_map,
+            "skin_definition_candidates": sorted(skin_definition_candidates, key=lambda item: item["file"].lower()),
+            "skin_definition_candidate_count": len(skin_definition_candidates),
             "materials_with_texture_refs": sum(bool(item["texture_slots"]) for item in material_texture_map),
             "material_texture_slot_count": sum(item["texture_slot_count"] for item in material_texture_map),
             "texture_references": sorted(texture_refs)[:1000],
@@ -141,6 +163,7 @@ def inspect_archive(path: str) -> dict:
                 "A texture reference is not proof that the texture is a livery/diffuse target.",
                 "Analysis does not prove compatibility with a particular ETS2 version.",
                 "Compiled PMD/PMG assets are not equivalent to editable SCS Blender Tools PIM/PIT resources.",
+                "Skin-definition candidates are keyword evidence only; inspect full SII/SUI blocks before reusing any definition.",
                 "Verify material slots, UVs, and definitions in the matching SCS tools before creating a skin."
             ],
         }
