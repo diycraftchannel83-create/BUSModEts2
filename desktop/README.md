@@ -56,3 +56,13 @@ project metadata version 2. If a model changes its mesh names or ordering, some
 saved assignments may not match and must be reassigned in the preview. This is
 a preview/editor feature only; it does not create or rewrite SCS `.mat`,
 `.sii`, `.pmd`, or `.pmg` assets.
+
+## SCS definition evidence scan
+
+SCS template analysis now reports keyword-based candidates in readable `.sii`
+and `.sui` resources for paint-job, skin/livery, and vehicle-accessory
+definitions. Each candidate includes the source path, matched marker categories,
+and a small set of evidence lines. This is a discovery aid, not a parser or
+compatibility verdict: review the complete definition block and its referenced
+resources before reusing it. The analyzer does not generate or modify skin
+definitions automatically.
