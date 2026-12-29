@@ -226,7 +226,7 @@ class ModelPreviewDialog(QDialog):
         clear_button.clicked.connect(self.clear_mesh_texture)
         row.addWidget(clear_button)
         close = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
-        close.rejected.connect(self.reject)
+        close.clicked.connect(self.accept)
         row.addWidget(close)
         layout.addLayout(row)
 
