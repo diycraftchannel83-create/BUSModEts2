@@ -76,11 +76,11 @@ class ScsTemplateDialog(QDialog):
             report["extracted_to"] = str(Path(destination).resolve())
             report["extracted_file_count"] = count
             report_path = Path(destination) / "busmodets2-template-report.json"
-            report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+            report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             QMessageBox.information(
                 self, "Template imported",
-                f"{count} file berhasil diekstrak ke:\\n{destination}\\n\\n"
-                f"Laporan: {report_path.name}\\n"
+                f"{count} file berhasil diekstrak ke:\n{destination}\n\n"
+                f"Laporan: {report_path.name}\n"
                 "Arsip sumber tetap utuh. Folder tujuan harus kosong."
             )
         except Exception as exc:
