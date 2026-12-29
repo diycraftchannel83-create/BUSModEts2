@@ -58,7 +58,7 @@ class LiveryCanvas(QGraphicsView):
         self._pixmap_item.setPixmap(QPixmap.fromImage(merged))
         self._pixmap_item.setZValue(0)
         self.scene_obj.setSceneRect(QRectF(0, 0, merged.width(), merged.height()))
-        if self.owner.guide is not None and self.owner.show_guide.isChecked():
+        if self.owner.guide is not None and hasattr(self.owner, "show_guide") and self.owner.show_guide.isChecked():
             guide = self.owner.guide.copy()
             guide.setDevicePixelRatio(1)
             self.guide_item.setPixmap(QPixmap.fromImage(guide))
@@ -172,7 +172,8 @@ class MainWindow(QMainWindow):
         self.btn_up = QPushButton("Move layer up")
         self.btn_down = QPushButton("Move layer down")
         self.btn_delete = QPushButton("Delete layer")
-        for button in (self.btn_add_layer, self.btn_up, self.btn_down, self.btn_delete):
+        self.btn_toggle_visibility = QPushButton("Show / hide selected layer")
+        for button in (self.btn_add_layer, self.btn_up, self.btn_down, self.btn_delete, self.btn_toggle_visibility):
             right_layout.addWidget(button)
         self.show_guide = QCheckBox("Show UV guide (not exported)")
         right_layout.addWidget(self.show_guide)
@@ -203,6 +204,7 @@ class MainWindow(QMainWindow):
         self.btn_up.clicked.connect(lambda: self.move_layer(-1))
         self.btn_down.clicked.connect(lambda: self.move_layer(1))
         self.btn_delete.clicked.connect(self.delete_layer)
+        self.btn_toggle_visibility.clicked.connect(self.toggle_layer_visibility)
         self.layer_list.currentRowChanged.connect(self.select_layer)
         self.layer_opacity.valueChanged.connect(self.set_layer_opacity)
         self.show_guide.toggled.connect(self.canvas.refresh)
@@ -236,7 +238,7 @@ class MainWindow(QMainWindow):
     def composite(self):
         result = blank_image(self.width_px, self.height_px)
         painter = QPainter(result)
-        for layer in self.layers:
+        for layer in reversed(self.layers):
             if layer.visible:
                 painter.setOpacity(layer.opacity / 100.0)
                 painter.drawImage(0, 0, layer.image)
@@ -283,9 +285,9 @@ class MainWindow(QMainWindow):
     def add_layer(self):
         name, ok = QInputDialog.getText(self, "New layer", "Layer name:", text=f"Layer {len(self.layers) + 1}")
         if ok and name.strip():
-            self.layers.append(Layer(name.strip(), blank_image(self.width_px, self.height_px)))
+            self.layers.insert(0, Layer(name.strip(), blank_image(self.width_px, self.height_px)))
             self.refresh_layer_list()
-            self.layer_list.setCurrentRow(len(self.layers) - 1)
+            self.layer_list.setCurrentRow(0)
 
     def add_text(self):
         text, ok = QInputDialog.getText(self, "Add text", "Text to place:")
@@ -352,6 +354,12 @@ class MainWindow(QMainWindow):
             self.layers[row], self.layers[target] = self.layers[target], self.layers[row]
             self.refresh_layer_list()
             self.layer_list.setCurrentRow(target)
+
+    def toggle_layer_visibility(self):
+        layer = self.active_layer()
+        if layer:
+            layer.visible = not layer.visible
+            self.refresh_layer_list()
 
     def delete_layer(self):
         row = self.layer_list.currentRow()
