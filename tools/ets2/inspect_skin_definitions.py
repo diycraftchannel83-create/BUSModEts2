@@ -12,6 +12,37 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_BYTES = 100 * 1024 * 1024
 MAX_FILES = 200_000
 MAX_BLOCKS = 5_000
+RESOURCE_SUFFIXES = {'.sii', '.sui', '.mat', '.tobj', '.dds', '.tga', '.pmd', '.pmg', '.pmc', '.pma'}
+QUOTED_VALUE = re.compile(r'"([^"\\r\\n]+)"')
+
+def _resource_reference_report(block: str, base: Path) -> dict:
+    references = []
+    missing = []
+    seen = set()
+    for match in QUOTED_VALUE.finditer(block):
+        raw = match.group(1).replace('\\\\', '/')
+        if Path(raw).suffix.lower() not in RESOURCE_SUFFIXES:
+            continue
+        parts = Path(raw.lstrip('/')).parts
+        if not parts or any(part in {'..', '.'} for part in parts):
+            missing.append({'reference': raw, 'reason': 'unsafe-or-invalid-path'})
+            continue
+        key = '/'.join(parts).casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        candidate = (base / Path(*parts)).resolve()
+        try:
+            candidate.relative_to(base)
+        except ValueError:
+            missing.append({'reference': raw, 'reason': 'outside-template-root'})
+            continue
+        if candidate.is_file():
+            references.append({'reference': raw, 'resolved_path': candidate.relative_to(base).as_posix()})
+        else:
+            missing.append({'reference': raw, 'reason': 'not-found-in-template'})
+    return {'resource_references': references, 'missing_resource_references': missing}
+
 MARKERS = {
     "paint_job": re.compile(r"\b(?:accessory_paint_job_data|paint_job|vehicle_paint_job)\b", re.I),
     "skin_or_livery": re.compile(r"\b(?:skin|livery)\b", re.I),
@@ -136,6 +167,37 @@ def inspect_definition_text(text: str, source: str = "<memory>") -> list[dict]:
     return results
 
 
+RESOURCE_SUFFIXES = {'.sii', '.sui', '.mat', '.tobj', '.dds', '.tga', '.pmd', '.pmg', '.pmc', '.pma'}
+QUOTED_VALUE = re.compile(r'"([^"\\r\\n]+)"')
+
+def _resource_reference_report(block: str, base: Path) -> dict:
+    references = []
+    missing = []
+    seen = set()
+    for match in QUOTED_VALUE.finditer(block):
+        raw = match.group(1).replace('\\\\', '/')
+        if Path(raw).suffix.lower() not in RESOURCE_SUFFIXES:
+            continue
+        parts = Path(raw.lstrip('/')).parts
+        if not parts or any(part in {'..', '.'} for part in parts):
+            missing.append({'reference': raw, 'reason': 'unsafe-or-invalid-path'})
+            continue
+        key = '/'.join(parts).casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        candidate = (base / Path(*parts)).resolve()
+        try:
+            candidate.relative_to(base)
+        except ValueError:
+            missing.append({'reference': raw, 'reason': 'outside-template-root'})
+            continue
+        if candidate.is_file():
+            references.append({'reference': raw, 'resolved_path': candidate.relative_to(base).as_posix()})
+        else:
+            missing.append({'reference': raw, 'reason': 'not-found-in-template'})
+    return {'resource_references': references, 'missing_resource_references': missing}
+
 def inspect_directory(root: str) -> dict:
     base = Path(root).resolve()
     if not base.is_dir():
@@ -153,11 +215,16 @@ def inspect_directory(root: str) -> dict:
         if size > MAX_FILE_BYTES or scanned + size > MAX_TOTAL_BYTES:
             continue
         try:
-            text = path.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
+            resolved = path.resolve()
+            resolved.relative_to(base)
+            if path.is_symlink():
+                continue
+            text = resolved.read_text(encoding="utf-8", errors="ignore")
+        except (OSError, ValueError):
             continue
         scanned += size
         for block in inspect_definition_text(text, path.relative_to(base).as_posix()):
+            block.update(_resource_reference_report(block['definition'], base))
             candidates.append(block)
             if len(candidates) >= MAX_BLOCKS:
                 break
@@ -171,7 +238,8 @@ def inspect_directory(root: str) -> dict:
         "candidates": candidates,
         "warnings": [
             "Candidate extraction is heuristic and does not validate SII syntax or ETS2 version compatibility.",
-            "Review resource references and the full vehicle accessory context before reuse.",
+            "Resource existence checks are path-based and do not validate SCS resource semantics.",
+            "Review the full vehicle accessory context and game-version compatibility before reuse.",
             "No source files are modified; no skin definition is generated automatically."
         ]
     }
