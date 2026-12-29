@@ -21,6 +21,7 @@ class ModelPreview(QWidget):
         self.meshes = []
         self.texture = None
         self.mesh_textures = {}
+        self.mesh_keys = []
         self.yaw = -0.55
         self.pitch = 0.22
         self.zoom = 1.0
@@ -61,6 +62,12 @@ class ModelPreview(QWidget):
         if not meshes:
             raise ValueError("No polygon mesh was found in this model.")
         self.meshes = meshes
+        counts = {}
+        self.mesh_keys = []
+        for mesh in meshes:
+            name = mesh[3]
+            counts[name] = counts.get(name, 0) + 1
+            self.mesh_keys.append(f"{name}#{counts[name]}")
         self.mesh_textures.clear()
         self.update()
         return len(meshes)
@@ -193,8 +200,9 @@ class ModelPreview(QWidget):
 
 
 class ModelPreviewDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, texture_overrides=None):
         super().__init__(parent)
+        self.texture_overrides = {key: image.copy() for key, image in (texture_overrides or {}).items() if image is not None and not image.isNull()}
         self.setWindowTitle("BUSModEts2 — 3D Model Preview")
         self.resize(1020, 800)
         layout = QVBoxLayout(self)
@@ -225,6 +233,9 @@ class ModelPreviewDialog(QDialog):
     def set_texture(self, image):
         self.preview.set_texture(image)
 
+    def get_texture_overrides(self):
+        return {key: image.copy() for key, image in self.texture_overrides.items()}
+
     def assign_mesh_texture(self):
         index = self.mesh_list.currentRow()
         if index < 0:
@@ -240,7 +251,9 @@ class ModelPreviewDialog(QDialog):
         if image.isNull():
             QMessageBox.warning(self, "Texture error", "The selected texture could not be opened.")
             return
+        key = self.preview.mesh_keys[index]
         self.preview.set_mesh_texture(index, image)
+        self.texture_overrides[key] = image.copy()
         self.mesh_list.item(index).setText(f"{self.preview.meshes[index][3]} — {Path(path).name}")
 
     def clear_mesh_texture(self):
@@ -248,6 +261,7 @@ class ModelPreviewDialog(QDialog):
         if index < 0:
             return
         self.preview.set_mesh_texture(index, None)
+        self.texture_overrides.pop(self.preview.mesh_keys[index], None)
         self.mesh_list.item(index).setText(self.preview.meshes[index][3])
 
     def import_model(self):
@@ -278,8 +292,11 @@ class ModelPreviewDialog(QDialog):
             else:
                 count = self.preview.load_model(path)
             self.mesh_list.clear()
-            for mesh in self.preview.meshes:
+            for index, mesh in enumerate(self.preview.meshes):
+                key = self.preview.mesh_keys[index]
                 self.mesh_list.addItem(QListWidgetItem(mesh[3]))
+                if key in self.texture_overrides:
+                    self.preview.set_mesh_texture(index, self.texture_overrides[key])
             if self.mesh_list.count():
                 self.mesh_list.setCurrentRow(0)
             self.info.setText(f"{source.name} • {count} mesh object(s)")
