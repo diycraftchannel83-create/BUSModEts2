@@ -93,6 +93,10 @@ class ScsTemplateDialog(QDialog):
             report["source_path"] = str(Path(path).resolve())
             report["import_mode"] = "local-read-only-analysis"
             self.archive_path = path
+            self.extracted_folder = ""
+            self.preview_button.setEnabled(False)
+            self.native_preview_path = ""
+            self.native_preview_button.setEnabled(False)
             self.native_import_button.setEnabled(True)
             self.report = report
             self.summary.setPlainText(json.dumps(report, indent=2, ensure_ascii=False))
@@ -100,6 +104,10 @@ class ScsTemplateDialog(QDialog):
             self.extract_button.setEnabled(True)
         except Exception as exc:
             self.archive_path = ""
+            self.extracted_folder = ""
+            self.preview_button.setEnabled(False)
+            self.native_preview_path = ""
+            self.native_preview_button.setEnabled(False)
             self.native_import_button.setEnabled(False)
             self.report = None
             self.export_button.setEnabled(False)
