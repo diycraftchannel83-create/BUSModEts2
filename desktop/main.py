@@ -8,6 +8,7 @@ import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from model_preview import ModelPreviewDialog
 
 from PySide6.QtCore import Qt, QPointF, QRectF
 from PySide6.QtGui import QAction, QColor, QFont, QImage, QPainter, QPen, QPixmap
@@ -138,8 +139,9 @@ class MainWindow(QMainWindow):
         self.btn_text = QPushButton("Add text")
         self.btn_image = QPushButton("Import logo / image")
         self.btn_guide = QPushButton("Load UV Guide")
+        self.btn_model = QPushButton("Open 3D Model Preview")
         self.btn_clear = QPushButton("Clear active layer")
-        for button in (self.btn_brush, self.btn_color, self.btn_text, self.btn_image, self.btn_guide, self.btn_clear):
+        for button in (self.btn_brush, self.btn_color, self.btn_text, self.btn_image, self.btn_guide, self.btn_model, self.btn_clear):
             left_layout.addWidget(button)
         left_layout.addWidget(QLabel("Brush size"))
         self.brush_size = QSpinBox()
@@ -199,6 +201,7 @@ class MainWindow(QMainWindow):
         self.btn_text.clicked.connect(self.add_text)
         self.btn_image.clicked.connect(self.import_image)
         self.btn_guide.clicked.connect(self.load_guide)
+        self.btn_model.clicked.connect(self.open_model_preview)
         self.btn_clear.clicked.connect(self.clear_layer)
         self.btn_add_layer.clicked.connect(self.add_layer)
         self.btn_up.clicked.connect(lambda: self.move_layer(-1))
@@ -326,6 +329,9 @@ class MainWindow(QMainWindow):
         painter.end()
         self.canvas.refresh()
         self.status.setText(f"Imported: {Path(path).name}")
+
+    def open_model_preview(self):
+        ModelPreviewDialog(self).exec()
 
     def load_guide(self):
         path, _ = QFileDialog.getOpenFileName(self, "Load UV guide", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)")
