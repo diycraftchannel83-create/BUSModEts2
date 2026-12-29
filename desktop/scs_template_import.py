@@ -51,7 +51,7 @@ class ScsTemplateDialog(QDialog):
         layout.addWidget(close)
 
     def _write_json(self, path: Path):
-        path.write_text(json.dumps(self.report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+        path.write_text(json.dumps(self.report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     def select_archive(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -85,7 +85,7 @@ class ScsTemplateDialog(QDialog):
             return
         try:
             self._write_json(Path(path))
-            QMessageBox.information(self, "Report exported", f"Laporan analisis disimpan:\\n{path}")
+            QMessageBox.information(self, "Report exported", f"Laporan analisis disimpan:\n{path}")
         except OSError as exc:
             QMessageBox.critical(self, "Report export failed", str(exc))
 
@@ -112,14 +112,14 @@ class ScsTemplateDialog(QDialog):
                     "material_texture_slot_count": report["material_texture_slot_count"],
                     "material_texture_map": report["material_texture_map"],
                     "notes": report["notes"],
-                }, indent=2, ensure_ascii=False) + "\\n",
+                }, indent=2, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
             QMessageBox.information(
                 self, "Template imported",
-                f"{count} file berhasil diekstrak ke:\\n{destination}\\n\\n"
-                f"Laporan: {report_path.name}\\n"
-                f"Peta material/tekstur: {mapping_path.name}\\n"
+                f"{count} file berhasil diekstrak ke:\n{destination}\n\n"
+                f"Laporan: {report_path.name}\n"
+                f"Peta material/tekstur: {mapping_path.name}\n"
                 "Arsip sumber tetap utuh. Folder tujuan harus kosong."
             )
         except Exception as exc:
