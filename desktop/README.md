@@ -27,10 +27,11 @@ py -3 main.py
 
 ## Workflow
 1. Import a UV guide using **Load UV Guide**; this is only a visual reference.
-2. Add paint, text, and logo layers and design the skin over the guide.
-3. Hide the UV guide before exporting; it is never included in the final texture.
-4. Save the editable project and export a PNG.
-5. For DDS, choose a compatible `texconv.exe` and a compression format supported by the target ETS2 material/profile.
+2. Use **Open 3D Model Preview** to load an authorized GLB/glTF/OBJ vehicle model. Drag to rotate and use the mouse wheel to zoom. The current canvas texture is sampled through mesh UVs for an approximate preview.
+3. Add paint, text, and logo layers and design the skin over the guide.
+4. Hide the UV guide before exporting; it is never included in the final texture.
+5. Save the editable project and export a PNG.
+6. For DDS, choose a compatible `texconv.exe` and a compression format supported by the target ETS2 material/profile.
 
 ## Important
-This editor creates textures; it does not guess a mod's UV layout, material path, skin definition, or vehicle compatibility. Use the exact UV template and texture settings supplied by the authorized vehicle/mod author. DDS export is an optional external conversion step. Complete SCS packaging and in-game validation remain separate pipeline stages.
+The 3D preview is a lightweight triangle-based viewer, not a full physically based renderer; UV texture display is approximate and depends on valid mesh UV coordinates. FBX import is not supported directly yet. This editor creates textures; it does not guess a mod's UV layout, material path, skin definition, or vehicle compatibility. Use the exact UV template and texture settings supplied by the authorized vehicle/mod author. DDS export is an optional external conversion step. Complete SCS packaging and in-game validation remain separate pipeline stages.
