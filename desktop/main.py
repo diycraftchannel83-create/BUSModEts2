@@ -339,9 +339,15 @@ class MainWindow(QMainWindow):
         self.canvas.refresh()
         self.status.setText(f"Imported: {Path(path).name}")
 
-    def open_model_preview(self):
+    def open_model_preview(self, model_path=None):
         dialog = ModelPreviewDialog(self, self.mesh_texture_overrides)
         dialog.set_texture(self.composite())
+        if model_path:
+            try:
+                dialog.load_model_path(model_path)
+            except Exception as exc:
+                QMessageBox.critical(self, "Model preview failed", str(exc))
+                return
         if dialog.exec() == 1:
             self.mesh_texture_overrides = dialog.get_texture_overrides()
             self.status.setText(f"3D preview texture assignments: {len(self.mesh_texture_overrides)} mesh(es). Save project to keep them.")
