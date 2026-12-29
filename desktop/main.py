@@ -331,7 +331,9 @@ class MainWindow(QMainWindow):
         self.status.setText(f"Imported: {Path(path).name}")
 
     def open_model_preview(self):
-        ModelPreviewDialog(self).exec()
+        dialog = ModelPreviewDialog(self)
+        dialog.set_texture(self.composite())
+        dialog.exec()
 
     def load_guide(self):
         path, _ = QFileDialog.getOpenFileName(self, "Load UV guide", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)")
