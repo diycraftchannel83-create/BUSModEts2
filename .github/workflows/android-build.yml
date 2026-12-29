@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_scs:
+        description: "Jalankan export Blender Tools dan konversi SCS (proses berat)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -97,7 +103,8 @@ jobs:
           retention-days: 30
 
   scs-resource-mod:
-    name: Export and package original coach SCS model resources
+    name: Export and package original coach SCS model resources (manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.build_scs == true
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
