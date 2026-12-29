@@ -19,9 +19,9 @@ class ScsProjectValidatorTests(unittest.TestCase):
         self.project.mkdir()
         self.manifest = self.root / "manifest.sii"
         self.manifest.write_text(
-            'SiiNunit\\n{\\nmod_package : .test\\n{\\n'
-            ' package_version: "1.0"\\n display_name: "Test"\\n'
-            ' category[]: "truck"\\n}\\n}\\n',
+            'SiiNunit\n{\nmod_package : .test\n{\n'
+            ' package_version: "1.0"\n display_name: "Test"\n'
+            ' category[]: "truck"\n}\n}\n',
             encoding="utf-8",
         )
         (self.project / "model.pim").write_text("model", encoding="utf-8")
@@ -59,7 +59,7 @@ class ScsProjectValidatorTests(unittest.TestCase):
         material_dir = self.project / "vehicle" / "skins"
         material_dir.mkdir(parents=True)
         (self.project / "body.mat").write_text(
-            'texture : "vehicle/skins/body.tobj"\\n', encoding="utf-8"
+            'texture : "vehicle/skins/body.tobj"\n', encoding="utf-8"
         )
         result, report = self.run_validator()
         self.assertNotEqual(result.returncode, 0)
@@ -67,8 +67,8 @@ class ScsProjectValidatorTests(unittest.TestCase):
 
     def test_manifest_placeholder_blocks_project(self):
         self.manifest.write_text(
-            'SiiNunit\\n{\\nmod_package : .test\\n{\\n'
-            ' display_name: "REPLACE_NAME"\\n}\\n}\\n',
+            'SiiNunit\n{\nmod_package : .test\n{\n'
+            ' display_name: "REPLACE_NAME"\n}\n}\n',
             encoding="utf-8",
         )
         result, report = self.run_validator()
@@ -77,7 +77,7 @@ class ScsProjectValidatorTests(unittest.TestCase):
 
     def test_resource_path_cannot_escape_project_base(self):
         (self.project / "body.mat").write_text(
-            'texture : "../outside.tobj"\\n', encoding="utf-8"
+            'texture : "../outside.tobj"\n', encoding="utf-8"
         )
         result, report = self.run_validator()
         self.assertNotEqual(result.returncode, 0)
