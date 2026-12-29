@@ -81,10 +81,18 @@ def main() -> int:
     ):
         match = re.search(rf'(?m)^\s*{key}\s*:\s*"([^"]+)"', manifest_text)
         if match:
-            if path is None or not path.is_file():
-                errors.append(f"Manifest references {key}='{match.group(1)}' but matching --{label} file was not supplied.")
-            elif Path(match.group(1)).name != path.name:
-                errors.append(f"--{label} filename must match manifest reference: {match.group(1)}")
+            reference = Path(match.group(1).replace("\\\\", "/"))
+            # SCS manifest assets are commonly stored beside manifest.sii or under
+            # the project base. Accept either location without requiring a dialog
+            # selection, while still checking an explicitly supplied override.
+            candidates = [base / reference, manifest.parent / reference]
+            if path is not None:
+                if not path.is_file():
+                    errors.append(f"Provided --{label} file does not exist: {path}")
+                elif path.name != reference.name:
+                    errors.append(f"--{label} filename must match manifest reference: {match.group(1)}")
+            elif not any(candidate.is_file() for candidate in candidates):
+                errors.append(f"Manifest references {key}='{match.group(1)}' but the file was not found under the project base or manifest folder.")
         elif path is not None and not path.is_file():
             errors.append(f"Provided --{label} file does not exist: {path}")
 
