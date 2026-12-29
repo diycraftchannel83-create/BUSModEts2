@@ -24,6 +24,7 @@ class ScsTemplateDialog(QDialog):
         self.setWindowTitle("Import / Analyze SCS Template")
         self.resize(820, 620)
         self.archive_path = ""
+        self.extracted_folder = ""
         self.report = None
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel(
@@ -42,6 +43,11 @@ class ScsTemplateDialog(QDialog):
         self.extract_button.setEnabled(False)
         self.extract_button.clicked.connect(self.extract_archive)
         row.addWidget(self.extract_button)
+        self.preview_button = QPushButton("Open 3D livery preview")
+        self.preview_button.setEnabled(False)
+        self.preview_button.setToolTip("Open a GLB, glTF, OBJ, or FBX vehicle model and edit its mesh textures.")
+        self.preview_button.clicked.connect(self.open_extracted_preview)
+        row.addWidget(self.preview_button)
         self.inspect_button = QPushButton("Inspect skin definitions")
         self.inspect_button.clicked.connect(self.inspect_definitions)
         row.addWidget(self.inspect_button)
@@ -125,6 +131,8 @@ class ScsTemplateDialog(QDialog):
             report["extracted_to"] = str(Path(destination).resolve())
             report["extracted_file_count"] = count
             self.report = report
+            self.extracted_folder = str(Path(destination).resolve())
+            self.preview_button.setEnabled(True)
             report_path = Path(destination) / "busmodets2-template-report.json"
             self._write_json(report_path)
             mapping_path = Path(destination) / "busmodets2-material-texture-map.json"
@@ -143,7 +151,24 @@ class ScsTemplateDialog(QDialog):
                 f"{count} file berhasil diekstrak ke:\n{destination}\n\n"
                 f"Laporan: {report_path.name}\n"
                 f"Peta material/tekstur: {mapping_path.name}\n"
-                "Arsip sumber tetap utuh. Folder tujuan harus kosong."
+                "Arsip sumber tetap utuh. Folder tujuan harus kosong.\n"
+                "Gunakan Open 3D livery preview untuk membuka model GLB/glTF/OBJ/FBX yang cocok dengan template."
             )
         except Exception as exc:
             QMessageBox.critical(self, "Template extraction failed", str(exc))
+
+    def open_extracted_preview(self):
+        if not self.extracted_folder:
+            QMessageBox.information(self, "Extract template first", "Ekstrak arsip SCS terlebih dahulu.")
+            return
+        if self.parent() is None or not hasattr(self.parent(), "open_model_preview"):
+            QMessageBox.warning(self, "Preview unavailable", "Jendela editor utama tidak tersedia.")
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Select a 3D model matching the imported SCS vehicle",
+            self.extracted_folder,
+            "Previewable 3D models (*.glb *.gltf *.obj *.fbx)",
+        )
+        if not path:
+            return
+        self.parent().open_model_preview(path)
