@@ -40,6 +40,22 @@ class CreateSkinWorkspaceTests(unittest.TestCase):
             self.assertEqual(result["selected_texture_reference_status"], "not-matched")
             self.assertTrue(any("not found among quoted texture references" in item for item in result["warnings"]))
 
+    def test_does_not_treat_matching_filename_as_verified_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "template"
+            root.mkdir()
+            (root / "body.mat").write_text(
+                'texture[0] : "/different-folder/body.dds"\\n', encoding="utf-8"
+            )
+            (root / "body.dds").write_bytes(b"texture")
+            result = create_workspace(
+                str(root), "body.mat", "body.dds", str(Path(tmp) / "workspace")
+            )
+            self.assertEqual(result["selected_texture_reference_status"], "basename-only-candidate")
+            self.assertEqual(result["matching_material_references"], [])
+            self.assertEqual(result["basename_only_texture_candidates"], ["/different-folder/body.dds"])
+            self.assertTrue(any("filename matches" in item for item in result["warnings"]))
+
     def test_rejects_parent_traversal(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "template"
