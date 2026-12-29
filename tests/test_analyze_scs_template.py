@@ -38,6 +38,20 @@ class AnalyzeScsTemplateTests(unittest.TestCase):
             self.assertEqual(report["material_texture_map"][0]["texture_slots"], [])
             self.assertEqual(report["materials_with_texture_refs"], 0)
 
+    def test_reports_skin_definition_candidates_as_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive_path = Path(tmp) / "skin.scs"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr(
+                    "def/vehicle/truck/paint_job/sample.sii",
+                    'accessory_paint_job_data : sample.paint_job {\\n name: "Sample"\\n }\\n',
+                )
+            report = inspect_archive(str(archive_path))
+            self.assertEqual(report["skin_definition_candidate_count"], 1)
+            candidate = report["skin_definition_candidates"][0]
+            self.assertEqual(candidate["file"], "def/vehicle/truck/paint_job/sample.sii")
+            self.assertIn("paint_job", candidate["marker_types"])
+
 
 if __name__ == "__main__":
     unittest.main()
