@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QPointF
+from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import QWidget, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog, QMessageBox, QDialogButtonBox
+
+
+class ModelPreview(QWidget):
+    """Interactive CPU mesh preview for authorized GLB/glTF/OBJ vehicle models."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.meshes = []
+        self.yaw = -0.55
+        self.pitch = 0.22
+        self.zoom = 1.0
+        self.last_pos = None
+        self.setMinimumSize(700, 560)
+
+    def load_model(self, path):
+        import numpy as np
+        import trimesh
+        scene = trimesh.load(path, force="scene", process=False)
+        meshes = []
+        for geometry in scene.geometry.values():
+            if hasattr(geometry, "vertices") and hasattr(geometry, "faces") and len(geometry.faces):
+                meshes.append((np.asarray(geometry.vertices), np.asarray(geometry.faces)))
+        if not meshes:
+            raise ValueError("No polygon mesh was found in this model.")
+        self.meshes = meshes
+        self.update()
+        return len(meshes)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor("#171c24"))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if not self.meshes:
+            painter.setPen(QColor("#d9e2ef"))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
+                             "Import GLB / glTF / OBJ model\nDrag to rotate • Wheel to zoom")
+            return
+        import numpy as np
+        points = np.concatenate([m[0] for m in self.meshes], axis=0)
+        center = (points.min(axis=0) + points.max(axis=0)) / 2.0
+        extent = max(float(np.max(points.max(axis=0) - points.min(axis=0))), 1e-5)
+        scale = min(self.width(), self.height()) * 0.72 / extent * self.zoom
+        cy, sy = math.cos(self.yaw), math.sin(self.yaw)
+        cp, sp = math.cos(self.pitch), math.sin(self.pitch)
+        polygons = []
+        for vertices, faces in self.meshes:
+            v = vertices - center
+            x = v[:, 0] * cy - v[:, 1] * sy
+            y0 = v[:, 0] * sy + v[:, 1] * cy
+            y = y0 * cp - v[:, 2] * sp
+            z = y0 * sp + v[:, 2] * cp
+            screen = [(self.width()/2 + float(a)*scale, self.height()/2 - float(b)*scale, float(c))
+                      for a, b, c in zip(x, y, z)]
+            for face in faces:
+                tri = [screen[int(idx)] for idx in face[:3]]
+                polygons.append((sum(p[2] for p in tri)/3.0, tri))
+        polygons.sort(key=lambda item: item[0])
+        for depth, tri in polygons:
+            shade = max(65, min(205, int(145 + depth * 24)))
+            painter.setBrush(QColor(shade, min(220, shade+14), min(235, shade+25)))
+            painter.setPen(QPen(QColor("#10151d"), 0.6))
+            painter.drawPolygon(QPolygonF([QPointF(p[0], p[1]) for p in tri]))
+        painter.setPen(QColor("#aebdce"))
+        painter.drawText(14, 24, "3D mesh preview • drag to orbit • wheel to zoom")
+
+    def mousePressEvent(self, event):
+        self.last_pos = event.position().toPoint()
+
+    def mouseMoveEvent(self, event):
+        if self.last_pos is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            pos = event.position().toPoint()
+            delta = pos - self.last_pos
+            self.yaw += delta.x() * 0.009
+            self.pitch = max(-1.45, min(1.45, self.pitch + delta.y() * 0.009))
+            self.last_pos = pos
+            self.update()
+
+    def mouseReleaseEvent(self, event):
+        self.last_pos = None
+
+    def wheelEvent(self, event):
+        self.zoom = max(0.2, min(5.0, self.zoom * (1.12 if event.angleDelta().y() > 0 else 0.89)))
+        self.update()
+
+
+class ModelPreviewDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("BUSModEts2 — 3D Model Preview")
+        self.resize(980, 720)
+        layout = QVBoxLayout(self)
+        self.preview = ModelPreview(self)
+        layout.addWidget(self.preview)
+        row = QHBoxLayout()
+        self.info = QLabel("No model loaded.")
+        row.addWidget(self.info, 1)
+        button = QPushButton("Import 3D Model")
+        button.clicked.connect(self.import_model)
+        row.addWidget(button)
+        close = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        close.rejected.connect(self.reject)
+        row.addWidget(close)
+        layout.addLayout(row)
+
+    def import_model(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Import authorized 3D vehicle model", "",
+                                               "3D Models (*.glb *.gltf *.obj)")
+        if not path:
+            return
+        try:
+            count = self.preview.load_model(path)
+            self.info.setText(f"{Path(path).name} • {count} mesh object(s)")
+        except Exception as exc:
+            QMessageBox.critical(self, "Model import failed", str(exc))
