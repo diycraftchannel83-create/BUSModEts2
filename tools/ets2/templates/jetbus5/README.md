@@ -9,7 +9,7 @@ the supplied `[EC] #1 Jetbus 5 Hanzelart 1.58.scs` archive.
 The supplied archive was inspected locally and reported:
 
 - 2,564 archive entries
-- 2,229 files
+- 2,273 files
 - 166,739,797 bytes
 - Root files: `manifest.sii`, `description.txt`, `hanzel.jpg`
 - Main folders: `def/`, `material/`, `unit/`, `vehicle/`, `automat/`
