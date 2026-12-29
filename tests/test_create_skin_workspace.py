@@ -45,7 +45,7 @@ class CreateSkinWorkspaceTests(unittest.TestCase):
             root = Path(tmp) / "template"
             root.mkdir()
             (root / "body.mat").write_text(
-                'texture[0] : "/different-folder/body.dds"\\n', encoding="utf-8"
+                'texture[0] : "/different-folder/body.dds"\n', encoding="utf-8"
             )
             (root / "body.dds").write_bytes(b"texture")
             result = create_workspace(
