@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import math
+import subprocess
+import tempfile
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QPointF
@@ -132,11 +134,26 @@ class ModelPreviewDialog(QDialog):
 
     def import_model(self):
         path, _ = QFileDialog.getOpenFileName(self, "Import authorized 3D vehicle model", "",
-                                               "3D Models (*.glb *.gltf *.obj)")
+                                               "3D Models (*.glb *.gltf *.obj *.fbx)")
         if not path:
             return
         try:
-            count = self.preview.load_model(path)
-            self.info.setText(f"{Path(path).name} • {count} mesh object(s)")
+            source = Path(path)
+            if source.suffix.lower() == ".fbx":
+                blender, _ = QFileDialog.getOpenFileName(self, "Select Blender executable for FBX conversion", "",
+                                                          "Blender (blender.exe)")
+                if not blender:
+                    return
+                script = Path(__file__).with_name("convert_fbx.py")
+                with tempfile.TemporaryDirectory() as tmp:
+                    converted = Path(tmp) / "converted_model.glb"
+                    result = subprocess.run([blender, "--background", "--python", str(script), "--",
+                                             str(source), str(converted)], capture_output=True, text=True)
+                    if result.returncode != 0 or not converted.is_file():
+                        raise RuntimeError(result.stderr or result.stdout or "FBX conversion failed.")
+                    count = self.preview.load_model(str(converted))
+            else:
+                count = self.preview.load_model(path)
+            self.info.setText(f"{source.name} • {count} mesh object(s)")
         except Exception as exc:
             QMessageBox.critical(self, "Model import failed", str(exc))
