@@ -71,3 +71,6 @@ definitions automatically.
 ## Inspecting extracted skin definitions
 
 The **Inspect skin definitions** action can scan an extracted template folder and export a JSON report containing balanced candidate blocks from readable SII/SUI files. Each result includes its relative source path, line range, marker categories, and full extracted block. Braces inside quoted strings and common comments are ignored by the block scanner. The scan is bounded by file-size, total-byte, file-count, and candidate-count limits. This remains a review aid only: it does not validate the complete SCS grammar, resolve every resource reference, or generate a vehicle-compatible skin definition.
+
+
+The definition inspector also checks quoted resource paths inside each extracted candidate block against files under the selected template root. Existing references and missing references are reported separately with their resolved relative paths or a reason code. This is a path-existence check only: it does not prove that a resource is valid for the definition or that the SII block is compatible with the installed ETS2 version. Symlinked definition files and paths resolving outside the template root are excluded.
