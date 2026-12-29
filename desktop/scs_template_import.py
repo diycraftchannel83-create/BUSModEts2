@@ -15,6 +15,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from tools.ets2.analyze_scs_template import inspect_archive
 from tools.ets2.safe_extract_scs import safe_extract_scs
+from tools.ets2.inspect_skin_definitions import inspect_directory
 
 
 class ScsTemplateDialog(QDialog):
@@ -41,6 +42,9 @@ class ScsTemplateDialog(QDialog):
         self.extract_button.setEnabled(False)
         self.extract_button.clicked.connect(self.extract_archive)
         row.addWidget(self.extract_button)
+        self.inspect_button = QPushButton("Inspect skin definitions")
+        self.inspect_button.clicked.connect(self.inspect_definitions)
+        row.addWidget(self.inspect_button)
         layout.addLayout(row)
         self.summary = QPlainTextEdit()
         self.summary.setReadOnly(True)
@@ -88,6 +92,25 @@ class ScsTemplateDialog(QDialog):
             QMessageBox.information(self, "Report exported", f"Laporan analisis disimpan:\n{path}")
         except OSError as exc:
             QMessageBox.critical(self, "Report export failed", str(exc))
+
+    def inspect_definitions(self):
+        folder = QFileDialog.getExistingDirectory(self, "Select extracted SCS template folder")
+        if not folder:
+            return
+        try:
+            report = inspect_directory(folder)
+            self.report = report
+            self.summary.setPlainText(json.dumps(report, indent=2, ensure_ascii=False))
+            self.export_button.setEnabled(True)
+            QMessageBox.information(
+                self, "Definition inspection complete",
+                f"Ditemukan {report['candidate_block_count']} blok kandidat dari "
+                f"{report['definition_files_seen']} file definisi.\n"
+                "Gunakan Export analysis JSON untuk menyimpan laporan. "
+                "Kandidat harus diperiksa manual sebelum digunakan."
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "Definition inspection failed", str(exc))
 
     def extract_archive(self):
         if not self.archive_path:
