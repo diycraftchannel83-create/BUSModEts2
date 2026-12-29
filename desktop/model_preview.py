@@ -43,52 +43,109 @@ class ModelPreview(QWidget):
         return len(meshes)
 
     def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor("#171c24"))
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        import numpy as np
+        from PIL import Image
+
+        width, height = max(1, self.width()), max(1, self.height())
+        background = np.zeros((height, width, 3), dtype=np.uint8)
+        background[:] = (23, 28, 36)
+        depth_buffer = np.full((height, width), -np.inf, dtype=np.float32)
+
         if not self.meshes:
+            painter = QPainter(self)
+            painter.fillRect(self.rect(), QColor("#171c24"))
             painter.setPen(QColor("#d9e2ef"))
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
-                             "Import GLB / glTF / OBJ model\nDrag to rotate • Wheel to zoom")
+                             "Import GLB / glTF / OBJ model\\nDrag to rotate • Wheel to zoom")
             return
-        import numpy as np
-        points = np.concatenate([m[0] for m in self.meshes], axis=0)
-        center = (points.min(axis=0) + points.max(axis=0)) / 2.0
-        extent = max(float(np.max(points.max(axis=0) - points.min(axis=0))), 1e-5)
-        scale = min(self.width(), self.height()) * 0.72 / extent * self.zoom
+
+        all_vertices = np.concatenate([mesh[0] for mesh in self.meshes], axis=0)
+        center = (all_vertices.min(axis=0) + all_vertices.max(axis=0)) / 2.0
+        extent = max(float(np.max(all_vertices.max(axis=0) - all_vertices.min(axis=0))), 1e-5)
+        scale = min(width, height) * 0.72 / extent * self.zoom
         cy, sy = math.cos(self.yaw), math.sin(self.yaw)
         cp, sp = math.cos(self.pitch), math.sin(self.pitch)
-        polygons = []
+
+        texture_pixels = None
+        if self.texture is not None and not self.texture.isNull():
+            qimg = self.texture.convertToFormat(QImage.Format.Format_RGBA8888)
+            raw = bytes(qimg.bits())
+            texture_pixels = np.frombuffer(raw, dtype=np.uint8).reshape(
+                qimg.height(), qimg.width(), 4
+            ).copy()
+
         for vertices, faces, uv in self.meshes:
-            v = vertices - center
-            x = v[:, 0] * cy - v[:, 1] * sy
-            y0 = v[:, 0] * sy + v[:, 1] * cy
-            y = y0 * cp - v[:, 2] * sp
-            z = y0 * sp + v[:, 2] * cp
-            screen = [(self.width()/2 + float(a)*scale, self.height()/2 - float(b)*scale, float(c))
-                      for a, b, c in zip(x, y, z)]
+            local = vertices - center
+            rx = local[:, 0] * cy - local[:, 1] * sy
+            ry0 = local[:, 0] * sy + local[:, 1] * cy
+            ry = ry0 * cp - local[:, 2] * sp
+            rz = ry0 * sp + local[:, 2] * cp
+            projected = np.column_stack((
+                width * 0.5 + rx * scale,
+                height * 0.5 - ry * scale,
+                rz
+            ))
+
+            has_uv = texture_pixels is not None and uv is not None and len(uv) == len(vertices)
             for face in faces:
-                tri = [screen[int(idx)] for idx in face[:3]]
-                face_color = None
-                if self.texture is not None and uv is not None and len(face) >= 3:
-                    coords = uv[np.asarray(face[:3], dtype=int)]
-                    u = max(0.0, min(1.0, float(coords[:, 0].mean())))
-                    v = max(0.0, min(1.0, float(coords[:, 1].mean())))
-                    px = min(self.texture.width()-1, int(u * (self.texture.width()-1)))
-                    py = min(self.texture.height()-1, int((1.0-v) * (self.texture.height()-1)))
-                    face_color = self.texture.pixelColor(px, py)
-                polygons.append((sum(p[2] for p in tri)/3.0, tri, face_color))
-        polygons.sort(key=lambda item: item[0])
-        for depth, tri, face_color in polygons:
-            shade = max(65, min(205, int(145 + depth * 24)))
-            if face_color is not None and face_color.alpha() > 0:
-                painter.setBrush(face_color)
-            else:
-                painter.setBrush(QColor(shade, min(220, shade+14), min(235, shade+25)))
-            painter.setPen(QPen(QColor("#10151d"), 0.6))
-            painter.drawPolygon(QPolygonF([QPointF(p[0], p[1]) for p in tri]))
-        painter.setPen(QColor("#aebdce"))
-        painter.drawText(14, 24, "3D mesh preview • drag to orbit • wheel to zoom")
+                indices = np.asarray(face[:3], dtype=np.int64)
+                tri = projected[indices]
+                min_x = max(0, int(math.floor(float(tri[:, 0].min()))))
+                max_x = min(width - 1, int(math.ceil(float(tri[:, 0].max()))))
+                min_y = max(0, int(math.floor(float(tri[:, 1].min()))))
+                max_y = min(height - 1, int(math.ceil(float(tri[:, 1].max()))))
+                if min_x > max_x or min_y > max_y:
+                    continue
+
+                x0, y0 = tri[0, 0], tri[0, 1]
+                x1, y1 = tri[1, 0], tri[1, 1]
+                x2, y2 = tri[2, 0], tri[2, 1]
+                denominator = (y1-y2)*(x0-x2) + (x2-x1)*(y0-y2)
+                if abs(float(denominator)) < 1e-9:
+                    continue
+
+                grid_x, grid_y = np.meshgrid(
+                    np.arange(min_x, max_x + 1, dtype=np.float32) + 0.5,
+                    np.arange(min_y, max_y + 1, dtype=np.float32) + 0.5
+                )
+                w0 = ((y1-y2)*(grid_x-x2) + (x2-x1)*(grid_y-y2)) / denominator
+                w1 = ((y2-y0)*(grid_x-x2) + (x0-x2)*(grid_y-y2)) / denominator
+                w2 = 1.0 - w0 - w1
+                inside = (w0 >= -1e-5) & (w1 >= -1e-5) & (w2 >= -1e-5)
+                if not inside.any():
+                    continue
+
+                z = w0 * tri[0, 2] + w1 * tri[1, 2] + w2 * tri[2, 2]
+                depth_region = depth_buffer[min_y:max_y+1, min_x:max_x+1]
+                visible = inside & (z > depth_region)
+                if not visible.any():
+                    continue
+
+                if has_uv:
+                    tri_uv = np.asarray(uv[indices], dtype=np.float32)
+                    tex_u = w0 * tri_uv[0, 0] + w1 * tri_uv[1, 0] + w2 * tri_uv[2, 0]
+                    tex_v = w0 * tri_uv[0, 1] + w1 * tri_uv[1, 1] + w2 * tri_uv[2, 1]
+                    tex_h, tex_w = texture_pixels.shape[:2]
+                    sample_x = np.floor(np.mod(tex_u, 1.0) * tex_w).astype(np.int64) % tex_w
+                    sample_y = np.floor((1.0 - np.mod(tex_v, 1.0)) * tex_h).astype(np.int64) % tex_h
+                    sampled = texture_pixels[sample_y, sample_x, :3]
+                    region = background[min_y:max_y+1, min_x:max_x+1]
+                    region[visible] = sampled[visible]
+                else:
+                    normal = np.cross(tri[1, :3] - tri[0, :3], tri[2, :3] - tri[0, :3])
+                    light = abs(float(normal[2])) / max(float(np.linalg.norm(normal)), 1e-8)
+                    shade = int(78 + light * 105)
+                    background[min_y:max_y+1, min_x:max_x+1][visible] = (shade, min(220, shade+14), min(235, shade+25))
+
+                depth_region[visible] = z[visible]
+
+        rendered = Image.fromarray(background, mode="RGB")
+        frame = QImage(rendered.tobytes(), width, height, width * 3,
+                       QImage.Format.Format_RGB888).copy()
+        painter = QPainter(self)
+        painter.drawImage(0, 0, frame)
+        painter.setPen(QColor("#d9e2ef"))
+        painter.drawText(14, 24, "UV texture preview • drag to orbit • wheel to zoom")
 
     def mousePressEvent(self, event):
         self.last_pos = event.position().toPoint()
