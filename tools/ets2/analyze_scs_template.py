@@ -18,14 +18,14 @@ MAX_ENTRIES = 200_000
 MAX_TEXT_SCAN_BYTES = 100 * 1024 * 1024
 MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
 TEXTURE_SUFFIXES = {".dds", ".tobj", ".tga", ".bmp", ".png", ".jpg", ".jpeg"}
-TEXTURE_PATTERN = re.compile(r'"([^"\\r\\n]+)"')
-PROPERTY_PATTERN = re.compile(r'([A-Za-z_][A-Za-z0-9_.-]*)\\s*[:=]\\s*"?([^"\\r\\n;]+)"?', re.IGNORECASE)
+TEXTURE_PATTERN = re.compile(r'"([^"\r\n]+)"')
+;]+)"?', re.IGNORECASE)
 
 
 def _texture_role(text: str, match_start: int) -> str:
     """Best-effort role hint from nearby material property names; never a guarantee."""
-    line_start = text.rfind("\\n", 0, match_start) + 1
-    line_end = text.find("\\n", match_start)
+    line_start = text.rfind("\n", 0, match_start) + 1
+    line_end = text.find("\n", match_start)
     if line_end < 0:
         line_end = len(text)
     line = text[line_start:line_end].lower()
@@ -48,7 +48,7 @@ def inspect_archive(path: str) -> dict:
         if len(infos) > MAX_ENTRIES:
             raise ValueError(f"Arsip memiliki terlalu banyak entri ({len(infos)}). Batas {MAX_ENTRIES}.")
         files = [i for i in infos if not i.is_dir()]
-        paths = [i.filename.replace("\\\\", "/") for i in files]
+        paths = [i.filename.replace("\\", "/") for i in files]
         ext_counts = collections.Counter(PurePosixPath(p).suffix.lower() or "[tanpa ekstensi]" for p in paths)
         top_dirs = sorted({p.split("/", 1)[0] for p in paths if "/" in p})
 
@@ -66,7 +66,7 @@ def inspect_archive(path: str) -> dict:
         scanned_bytes = 0
 
         for info in files:
-            normalized = info.filename.replace("\\\\", "/")
+            normalized = info.filename.replace("\\", "/")
             suffix = PurePosixPath(normalized).suffix.lower()
             if suffix == ".mat":
                 material_files.append(normalized)
@@ -82,7 +82,7 @@ def inspect_archive(path: str) -> dict:
                 scanned_bytes += info.file_size
                 refs = []
                 for match in TEXTURE_PATTERN.finditer(content):
-                    candidate = match.group(1).replace("\\\\", "/")
+                    candidate = match.group(1).replace("\\", "/")
                     if PurePosixPath(candidate).suffix.lower() not in TEXTURE_SUFFIXES:
                         continue
                     texture_refs.add(candidate)
@@ -160,7 +160,7 @@ def main() -> int:
     output = json.dumps(report, indent=2, ensure_ascii=False)
     if args.json_path:
         with open(args.json_path, "w", encoding="utf-8") as handle:
-            handle.write(output + "\\n")
+            handle.write(output + "\n")
     print(output)
     return 0
 
