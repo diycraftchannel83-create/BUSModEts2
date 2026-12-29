@@ -61,12 +61,20 @@ def create_workspace(template_root: str, material_path: str, texture_path: str,
     material_refs = _material_texture_references(material)
     selected_rel = texture.relative_to(base).as_posix()
     selected_norm = _normalized_resource(selected_rel)
-    matching_refs = [
+    matching_refs = [ref for ref in material_refs if _normalized_resource(ref) == selected_norm]
+    basename_candidates = [
         ref for ref in material_refs
-        if _normalized_resource(ref) == selected_norm
-        or PurePosixPath(_normalized_resource(ref)).name == PurePosixPath(selected_norm).name
+        if PurePosixPath(_normalized_resource(ref)).name == PurePosixPath(selected_norm).name
+        and _normalized_resource(ref) != selected_norm
     ]
-    reference_status = "matched" if matching_refs else ("no-texture-references-found" if not material_refs else "not-matched")
+    if matching_refs:
+        reference_status = "matched"
+    elif basename_candidates:
+        reference_status = "basename-only-candidate"
+    elif not material_refs:
+        reference_status = "no-texture-references-found"
+    else:
+        reference_status = "not-matched"
     warnings = [
         "A material reference match does not prove that this slot is the livery/diffuse channel; verify it in SCS tools.",
         "No SII skin or vehicle accessory definitions were generated.",
@@ -75,6 +83,8 @@ def create_workspace(template_root: str, material_path: str, texture_path: str,
     ]
     if reference_status == "not-matched":
         warnings.insert(0, "The selected texture was not found among quoted texture references in the selected material; verify the material/texture pairing.")
+    elif reference_status == "basename-only-candidate":
+        warnings.insert(0, "Only the texture filename matches a material reference; its directory/path differs, so verify the resource mapping manually.")
     elif reference_status == "no-texture-references-found":
         warnings.insert(0, "No readable texture references were found in the selected material; pairing could not be verified.")
 
@@ -93,6 +103,7 @@ def create_workspace(template_root: str, material_path: str, texture_path: str,
         "material_texture_references": material_refs,
         "selected_texture_reference_status": reference_status,
         "matching_material_references": matching_refs,
+        "basename_only_texture_candidates": basename_candidates,
         "workspace_texture": copied_texture.relative_to(target).as_posix(),
         "workflow_state": "texture-workspace-created",
         "requires_manual_scs_setup": True,
