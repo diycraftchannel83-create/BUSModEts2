@@ -1,7 +1,7 @@
 {
   "reference_name": "Jetbus 5 Hanzelart 1.58 (user-supplied archive)",
   "archive_entries": 2564,
-  "files": 2229,
+  "files": 2273,
   "archive_size_bytes": 166739797,
   "root_files": [
     "description.txt",
@@ -17,6 +17,7 @@
   ],
   "extension_counts": {
     ".dds": 457,
+    ".jpg": 1,
     ".mat": 469,
     ".pma": 115,
     ".pmc": 12,
@@ -25,7 +26,6 @@
     ".sii": 470,
     ".sui": 78,
     ".tobj": 460,
-    ".jpg": 1,
     ".txt": 1
   },
   "categories": {
