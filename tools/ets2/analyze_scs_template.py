@@ -18,11 +18,11 @@ MAX_ENTRIES = 200_000
 MAX_TEXT_SCAN_BYTES = 100 * 1024 * 1024
 MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
 TEXTURE_SUFFIXES = {".dds", ".tobj", ".tga", ".bmp", ".png", ".jpg", ".jpeg"}
-TEXTURE_PATTERN = re.compile(r'"([^"\\r\\n]+)"')
+TEXTURE_PATTERN = re.compile(r'"([^"\r\n]+)"')
 SKIN_MARKERS = {
-    "paint_job": re.compile(r"\\b(?:accessory_paint_job_data|paint_job|vehicle_paint_job)\\b", re.I),
-    "skin_or_livery": re.compile(r"\\b(?:skin|livery)\\b", re.I),
-    "vehicle_accessory": re.compile(r"\\b(?:accessory_data|accessory_hookup_data)\\b", re.I),
+    "paint_job": re.compile(r"\b(?:accessory_paint_job_data|paint_job|vehicle_paint_job)\b", re.I),
+    "skin_or_livery": re.compile(r"\b(?:skin|livery)\b", re.I),
+    "vehicle_accessory": re.compile(r"\b(?:accessory_data|accessory_hookup_data)\b", re.I),
 }
 
 
