@@ -461,9 +461,6 @@ class MainWindow(QMainWindow):
         texconv, _ = QFileDialog.getOpenFileName(self, "Select DirectXTex texconv.exe", "", "texconv.exe (texconv.exe)")
         if not texconv:
             return
-        source, _ = QFileDialog.getOpenFileName(self, "Select source PNG", "", "PNG Image (*.png)")
-        if not source:
-            return
         fmt, ok = QInputDialog.getItem(self, "DDS format", "Choose format (must match the target material):",
                                        ["BC3_UNORM", "BC1_UNORM", "BC7_UNORM", "R8G8B8A8_UNORM"], 0, False)
         if not ok:
@@ -472,12 +469,16 @@ class MainWindow(QMainWindow):
         if not output_dir:
             return
         try:
-            result = subprocess.run([texconv, "-f", fmt, "-o", output_dir, source],
-                                    capture_output=True, text=True, check=False)
-            if result.returncode != 0:
-                raise RuntimeError(result.stderr or result.stdout or f"texconv exit code {result.returncode}")
+            with tempfile.TemporaryDirectory() as tmp:
+                source = str(Path(tmp) / "livery_export.png")
+                if not self.composite().save(source, "PNG"):
+                    raise RuntimeError("Could not create the temporary livery texture.")
+                result = subprocess.run([texconv, "-f", fmt, "-o", output_dir, source],
+                                        capture_output=True, text=True, check=False)
+                if result.returncode != 0:
+                    raise RuntimeError(result.stderr or result.stdout or f"texconv exit code {result.returncode}")
             self.status.setText(f"DDS exported to {output_dir}")
-            QMessageBox.information(self, "DDS export", "DDS conversion completed. Confirm format and dimensions against the vehicle's skin profile.")
+            QMessageBox.information(self, "DDS export", "Current livery layers were converted to DDS. Confirm format and dimensions against the vehicle's skin profile.")
         except Exception as exc:
             QMessageBox.critical(self, "DDS export failed", str(exc))
 
